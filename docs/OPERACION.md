@@ -67,7 +67,15 @@ try {
 }
 ```
 
-Para producción, apunta explícitamente a la base productiva con las variables autorizadas. Comprueba el destino antes de ejecutar el comando. Entra a `/plataforma`, busca el negocio registrado y confirma Activar. Puedes suspender o reactivar en el mismo panel. La suspensión conserva las ventas y los demás registros.
+Para la plataforma publicada, desde la copia del repositorio vinculada a Railway ejecuta el asistente siguiente. Usa la sesión autenticada de Railway e introduce tu contraseña directamente en PowerShell cuando aparezca la solicitud enmascarada.
+
+```powershell
+Set-Location C:\Users\mateo\minimercado-jd
+.\backend\scripts\crear-superadministrador-railway.ps1 -Verificar
+.\backend\scripts\crear-superadministrador-railway.ps1 -Usuario 'admin-plataforma'
+```
+
+Entra a `https://minimercado-jd.pages.dev/plataforma` con la cuenta que acabas de crear. Busca el negocio registrado y confirma Activar cuando corresponda. Puedes suspender o reactivar desde el mismo panel. La suspensión conserva las ventas y los demás registros.
 
 ## Respaldo y migraciones
 
