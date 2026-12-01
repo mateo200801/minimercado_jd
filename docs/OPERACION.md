@@ -29,7 +29,7 @@ npm.cmd run migrate
 npm.cmd start
 ```
 
-Para una base SaaS existente con el esquema de referencia, aplica únicamente las migraciones versionadas. `database/schema.sql` pertenece a la versión histórica en SQLite.
+Para una base SaaS existente con el esquema de referencia, aplica únicamente las migraciones versionadas. `database/schema.sql` pertenece a la versión histórica en SQLite. Si el entorno usa la base MySQL anterior a SaaS, sigue el procedimiento de conversión de un solo negocio más abajo.
 
 En otra ventana de PowerShell ejecuta lo siguiente.
 
@@ -89,10 +89,22 @@ Ejecuta el respaldo desde una carpeta privada fuera del repositorio. Para una in
 
 | Migración | Cambios |
 | --- | --- |
+| 000 | Solo para una base histórica de un único negocio. Asocia sus registros al negocio confirmado, habilita cuentas y categorías propias por negocio y conserva folios e importes. |
 | 001 | Tabla de superadministradores, versiones de sesión y registro de reintentos por negocio. |
 | 002 | Relación verificada entre cajero y negocio para ventas nuevas de la API, índice para cortes y costo histórico desde el momento de la venta. |
 
 Las ventas anteriores conservan su referencia original. Cuando falta el costo histórico, los reportes usan el costo vigente del producto. Las sentencias DDL de MySQL se confirman por separado. El ejecutor registra la huella de cada paso y evita dos ejecuciones simultáneas. Si un paso falla, revisa `schema_migrations` y la estructura de la tabla antes de continuar. Si hubo una interrupción entre el cambio y su registro, verifica el DDL en una copia aislada antes de reconciliar ese paso. Para volver a una versión anterior de la aplicación, conserva las columnas y tablas adicionales y restaura primero el código. Eliminar esas estructuras después de usarlas puede perder información.
+
+### Conversión de la base histórica de Railway
+
+La base que usa el servicio publicado es distinta de la base configurada originalmente en el archivo local. Confirma el nombre y el identificador del dueño de los registros, realiza un respaldo privado de la **base de Railway** y verifica que las credenciales apuntan a su servidor MySQL. Para aplicar desde Windows usa el host y puerto públicos del proxy TCP de MySQL y las credenciales de la misma base. El servidor publicado continúa usando su host privado.
+
+```powershell
+Set-Location C:\Users\mateo\minimercado-jd\backend
+node scripts/migrate.js --apply --legado 'Minimercado JD' 'minimercado-jd'
+```
+
+Usa ese nombre e identificador únicamente si son los autorizados. El comando aplica 000 y después 001 y 002. Preserva los identificadores históricos, folios, importes y referencias originales. La conversión establece el negocio como Activo y asigna al cajero histórico los permisos iniciales de punto de venta, consulta de inventario e historial. El administrador del negocio puede ajustar esos permisos. Después de habilitar nuevos negocios, volver al esquema de un solo negocio requeriría un plan separado y podría perder operaciones nuevas. Conserva el respaldo anterior.
 
 ## Pruebas y despliegue
 
@@ -108,7 +120,7 @@ npm.cmd run migrate
 npm.cmd test
 ```
 
-En Railway configura `NODE_ENV=production`, los cinco valores `DB_*`, dos secretos JWT independientes y `CORS_ORIGINS=https://minimercado-jd.pages.dev`. Ajusta `TRUST_PROXY_HOPS` al número de proxies de confianza de Railway. El servidor lee el puerto dinámico `PORT` y verifica MySQL antes de escuchar. El health check es `/api/health`.
+En Railway configura `NODE_ENV=production`, los cinco valores `DB_*`, dos secretos JWT independientes y `CORS_ORIGINS=https://minimercado-jd.pages.dev`. El límite de solicitudes usa la dirección que comunica el proxy de Railway en el entorno publicado. En otros entornos, ajusta `TRUST_PROXY_HOPS` si hay un proxy inverso de confianza. El servidor lee el puerto dinámico `PORT` y verifica MySQL antes de escuchar. El health check es `/api/health`.
 
 Para publicar, parte de un commit revisado. En Railway usa el servicio existente con raíz `backend`. En Cloudflare Pages el comando de compilación es `npm run build` desde `frontend`, la salida es `dist` y la variable de compilación `VITE_API_URL` usa el dominio de Railway. En el proyecto de subida directa, compila localmente y sube solo la carpeta de salida.
 

@@ -142,4 +142,13 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     assert.equal(await stock(restored), 4);
     assert.equal((await call('/ventas', 200, { token: restored })).ventas[0].estado, 'Anulada');
     assert.equal(Number((await call('/dashboard', 200, { token: restored })).resumen.ventasTotales), 0);
+
+    const cash = { numero_factura: 'FAC-' + randomUUID(), metodo_pago: 'Efectivo', monto_recibido: 2000,
+        total_esperado: 1000, carrito: [{ id_producto: productA, cantidad: 1 }] };
+    await call('/ventas', 409, { token: restored, body: { ...cash, total_esperado: 500 } });
+    assert.equal(await stock(restored), 4);
+    await call('/ventas', 201, { token: restored, body: cash });
+    const paid = (await call('/ventas', 200, { token: restored })).ventas.find(v => v.numero_factura === cash.numero_factura);
+    assert.equal(Number(paid.cambio), 1000);
+    assert.equal(await stock(restored), 3);
 });

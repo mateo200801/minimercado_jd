@@ -108,6 +108,7 @@ const registrarVenta = async (req, res, next) => {
             monto_recibido,
             monto_efectivo,
             monto_transferencia,
+            total_esperado,
             carrito
         } = req.body || {};
 
@@ -182,7 +183,7 @@ const registrarVenta = async (req, res, next) => {
         }
         const productosOrdenados = [...cantidadesPorProducto].sort(([a], [b]) => a - b);
         const huella = createHash('sha256').update(JSON.stringify([
-            metodo, monto_recibido, monto_efectivo, monto_transferencia, productosOrdenados
+            metodo, monto_recibido, monto_efectivo, monto_transferencia, total_esperado, productosOrdenados
         ])).digest();
 
         connection = await db.getConnection();
@@ -304,6 +305,15 @@ const registrarVenta = async (req, res, next) => {
             throw errorValidacion(
                 'El total de la venta no es válido.'
             );
+        }
+
+        if (total_esperado !== undefined) {
+            if (typeof total_esperado !== 'number' || !Number.isFinite(total_esperado)) {
+                throw errorValidacion('El total mostrado en el punto de venta no es válido.');
+            }
+            if (aCentavos(total_esperado) !== totalCentavos) {
+                throw Object.assign(new Error('El precio de un producto cambió. Actualiza el carrito antes de cobrar.'), { statusCode: 409 });
+            }
         }
 
         // El total se calcula exclusivamente en el servidor.

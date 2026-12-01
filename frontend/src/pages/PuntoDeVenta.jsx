@@ -826,6 +826,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
     },
                 body: JSON.stringify({
                     numero_factura: numeroFactura,
+                    total_esperado: totalCobrado,
                     metodo_pago: metodoCobrado,
                     monto_efectivo: efectivoFinal,
                     monto_transferencia: transferenciaFinal,

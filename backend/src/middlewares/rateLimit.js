@@ -1,3 +1,5 @@
+const { isIP } = require('node:net');
+
 function rateLimit(max, windowMs) {
     const windows = new Map();
     let nextSweep = 0;
@@ -10,7 +12,9 @@ function rateLimit(max, windowMs) {
             nextSweep = now + windowMs;
         }
 
-        const address = req.ip;
+        const railwayIp = process.env.RAILWAY_ENVIRONMENT_ID && req.get('X-Railway-Edge')
+            ? req.get('X-Real-IP') : '';
+        const address = isIP(railwayIp || '') ? railwayIp : req.ip;
         let entry = windows.get(address);
         if (!entry || entry.until <= now) {
             if (!entry && windows.size >= 20000) {
