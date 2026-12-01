@@ -97,7 +97,7 @@ Las ventas anteriores conservan su referencia original. Cuando falta el costo hi
 
 ### Conversión de la base histórica de Railway
 
-La base que usa el servicio publicado es distinta de la base configurada originalmente en el archivo local. Confirma el nombre y el identificador del dueño de los registros, realiza un respaldo privado de la **base de Railway** y verifica que las credenciales apuntan a su servidor MySQL. Para aplicar desde Windows usa el host y puerto públicos del proxy TCP de MySQL y las credenciales de la misma base. El servidor publicado continúa usando su host privado.
+La base que usa el servicio publicado es distinta de la base configurada originalmente en el archivo local. Confirma el nombre y el identificador del dueño de los registros, realiza un respaldo privado de la **base de Railway** y verifica que las credenciales apuntan a su servidor MySQL. Para aplicar desde Windows usa el host y puerto públicos del proxy TCP de MySQL y las credenciales de la misma base. El servidor publicado continúa usando su host privado. Al ejecutar la migración mediante el proxy TCP público, usa `DB_SSL=required` para exigir una conexión cifrada.
 
 ```powershell
 Set-Location C:\Users\mateo\minimercado-jd\backend
