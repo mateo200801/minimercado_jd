@@ -114,6 +114,17 @@ node scripts/migrate.js --apply --legado 'Minimercado JD' 'minimercado-jd'
 
 Usa ese nombre e identificador únicamente si son los autorizados. El comando aplica 000 y después 001 y 002. Preserva los identificadores históricos, folios, importes y referencias originales. La conversión establece el negocio como Activo y asigna al cajero histórico los permisos iniciales de punto de venta, consulta de inventario e historial. El administrador del negocio puede ajustar esos permisos. Después de habilitar nuevos negocios, volver al esquema de un solo negocio requeriría un plan separado y podría perder operaciones nuevas. Conserva el respaldo anterior.
 
+## Prueba temporal de latencia
+
+Desde PowerShell y con las variables de conexión del entorno que quieres medir, ejecuta lo siguiente.
+
+```powershell
+Set-Location C:\Users\mateo\minimercado-jd\backend
+node scripts/medir-latencia.js
+```
+
+El script carga 10.000 productos ficticios en una tabla temporal de una sola conexión, con los índices del inventario. Verifica el recuento, la separación por negocio y la eliminación de la tabla. Devuelve la duración total de la carga y los percentiles de las consultas secuenciales. Los tiempos incluyen la conexión de red y la recepción de resultados en el equipo que ejecuta la prueba.
+
 ## Pruebas y despliegue
 
 En una instancia local aislada, usa un nombre `jd_test_*`, define explícitamente `DB_HOST=127.0.0.1` y `NODE_ENV=test`, y aplica el esquema base y las migraciones. El comando de integración genera cuentas y negocios ficticios. Usa una base dedicada a pruebas.

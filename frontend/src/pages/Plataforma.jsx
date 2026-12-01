@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Acceso, { CampoContrasena } from '../components/Acceso';
 import Notificaciones from '../components/Notificaciones';
 import API_URL from '../config/api';
@@ -60,8 +60,6 @@ function Negocio({ business, onSelect }) {
 
 export default function Plataforma() {
     const [session, setSession] = useState(null);
-    const [usuario, setUsuario] = useState('');
-    const [contrasena, setContrasena] = useState('');
     const [loginError, setLoginError] = useState('');
     const [notice, setNotice] = useState(null);
     const [busy, setBusy] = useState(false);
@@ -130,23 +128,20 @@ export default function Plataforma() {
         return () => controller.abort();
     }, [token, query, status, page, key]);
 
-    const limpiarCampos = useCallback(() => {
-        setUsuario('');
-        setContrasena('');
-    }, []);
-
     async function login(event) {
         event.preventDefault();
         if (busy) return;
-        if (!usuario.trim() || !contrasena) {
+        const datos = new FormData(event.currentTarget);
+        const usuario = String(datos.get('username') || '').trim();
+        const contrasena = String(datos.get('password') || '');
+        if (!usuario || !contrasena) {
             setLoginError('Escribe tu usuario y contraseña.');
             return;
         }
         setBusy(true);
         setLoginError('');
         try {
-            const data = await request('/login', { method: 'POST', body: { usuario: usuario.trim(), contrasena } });
-            limpiarCampos();
+            const data = await request('/login', { method: 'POST', body: { usuario, contrasena } });
             setSession({ token: data.token, usuario: data.usuario });
         } catch (error) {
             setLoginError(error.message);
@@ -177,14 +172,13 @@ export default function Plataforma() {
 
     if (!session) {
         return (
-            <Acceso plataforma error={loginError} busy={busy} onSubmit={login} onReset={limpiarCampos}>
+            <Acceso plataforma error={loginError} busy={busy} onSubmit={login}>
                 <div className="jd-access-field">
                     <label htmlFor="plataforma-usuario">Usuario</label>
-                    <input id="plataforma-usuario" name="jd-platform-account" placeholder="Escribe tu usuario" autoComplete="off"
-                        autoCapitalize="none" spellCheck={false} maxLength={50} required readOnly value={usuario}
-                        onChange={event => setUsuario(event.target.value)} />
+                    <input id="plataforma-usuario" name="username" placeholder="Escribe tu usuario" autoComplete="username"
+                        autoCapitalize="none" spellCheck={false} maxLength={50} required readOnly />
                 </div>
-                <CampoContrasena id="plataforma-password" value={contrasena} onChange={event => setContrasena(event.target.value)} />
+                <CampoContrasena id="plataforma-password" />
             </Acceso>
         );
     }

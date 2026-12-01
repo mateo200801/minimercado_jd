@@ -1,26 +1,20 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import Acceso, { CampoContrasena } from '../components/Acceso';
 import API_URL from '../config/api';
 import { prepararSesionNegocio } from '../utils/sesionAcceso';
 
 export default function Login({ onLogin, onIrRegistro }) {
-    const [slug, setSlug] = useState('');
-    const [usuario, setUsuario] = useState('');
-    const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
-
-    const limpiarCampos = useCallback(() => {
-        setSlug('');
-        setUsuario('');
-        setPassword('');
-        setError('');
-    }, []);
 
     const handleSubmit = async event => {
         event.preventDefault();
         if (cargando) return;
-        if (!slug.trim() || !usuario.trim() || !password) {
+        const datos = new FormData(event.currentTarget);
+        const slug = String(datos.get('jd-business-code') || '').trim();
+        const usuario = String(datos.get('username') || '').trim();
+        const contrasena = String(datos.get('password') || '');
+        if (!slug || !usuario || !contrasena) {
             setError('Escribe el identificador del negocio, el usuario y la contraseña.');
             return;
         }
@@ -30,7 +24,7 @@ export default function Login({ onLogin, onIrRegistro }) {
             const response = await fetch(`${API_URL}/api/auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ slug: slug.trim(), usuario: usuario.trim(), contrasena: password })
+                body: JSON.stringify({ slug, usuario, contrasena })
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.success) {
@@ -53,22 +47,22 @@ export default function Login({ onLogin, onIrRegistro }) {
     };
 
     return (
-        <Acceso error={error} busy={cargando} onSubmit={handleSubmit} onReset={limpiarCampos} footer={<>
+        <Acceso error={error} busy={cargando} onSubmit={handleSubmit} footer={<>
             {onIrRegistro && <button className="jd-access-link" type="button" onClick={onIrRegistro}>Registrar mi negocio</button>}
             <a href="/plataforma">Acceso de plataforma</a>
         </>}>
             <div className="jd-access-field">
                 <label htmlFor="slug">Identificador del negocio</label>
-                <input id="slug" name="jd-business-code" readOnly value={slug} onChange={event => setSlug(event.target.value)}
+                <input id="slug" name="jd-business-code" readOnly
                     placeholder="Ej. minimercado-jd" autoComplete="off" autoCapitalize="none" spellCheck={false}
                     maxLength={100} required />
             </div>
             <div className="jd-access-field">
                 <label htmlFor="usuario">Nombre de usuario</label>
-                <input id="usuario" name="jd-business-account" readOnly value={usuario} onChange={event => setUsuario(event.target.value)}
-                    placeholder="Escribe tu usuario" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={50} required />
+                <input id="usuario" name="username" readOnly
+                    placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={50} required />
             </div>
-            <CampoContrasena id="password" value={password} onChange={event => setPassword(event.target.value)} />
+            <CampoContrasena id="password" />
         </Acceso>
     );
 }

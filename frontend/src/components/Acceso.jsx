@@ -10,9 +10,9 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
         <div className="jd-access-field">
             <label htmlFor={id}>{label}</label>
             <div className="jd-access-password">
-                <input id={id} name={nuevo ? id : `jd-access-${id}`} type={visible ? 'text' : 'password'} value={value}
+                <input id={id} name={nuevo ? id : 'password'} type={visible ? 'text' : 'password'} value={value}
                     readOnly={!nuevo} placeholder={nuevo ? undefined : 'Escribe tu contraseña'}
-                    onChange={onChange} autoComplete="new-password" autoCapitalize="none"
+                    onChange={onChange} autoComplete={nuevo ? 'new-password' : 'current-password'} autoCapitalize="none"
                     spellCheck={false} minLength={nuevo ? 12 : undefined} maxLength={nuevo ? 72 : undefined} required />
                 <button type="button" aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${nombreControl}`} onClick={() => setVisible(current => !current)}>
                     {visible ? 'Ocultar' : 'Mostrar'}
@@ -22,7 +22,7 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
     );
 }
 
-export default function Acceso({ plataforma = false, registro = false, success, error, busy, onSubmit, onReset, children, footer }) {
+export default function Acceso({ plataforma = false, registro = false, success, error, busy, onSubmit, children, footer }) {
     const formRef = useRef(null);
 
     useEffect(() => {
@@ -34,20 +34,22 @@ export default function Acceso({ plataforma = false, registro = false, success, 
                 input.readOnly = input !== document.activeElement;
             }
             limpiarAlmacenamientoDeAcceso();
-            onReset();
         };
         const alRestaurarPagina = event => { if (event.persisted) limpiar(); };
         limpiar();
         window.addEventListener('pageshow', alRestaurarPagina);
         return () => window.removeEventListener('pageshow', alRestaurarPagina);
-    }, [registro, onReset]);
+    }, [registro]);
 
     function permitirEscritura(event) {
-        if (event.target instanceof HTMLInputElement) event.target.removeAttribute('readonly');
-    }
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement)) return;
+        input.readOnly = false;
 
-    function protegerCampo(event) {
-        if (event.target instanceof HTMLInputElement) event.target.readOnly = true;
+        if (input.autocomplete === 'username' || input.autocomplete === 'current-password') {
+            const credenciales = formRef.current.querySelectorAll('input[autocomplete="username"], input[autocomplete="current-password"]');
+            for (const campo of credenciales) campo.readOnly = false;
+        }
     }
 
     return (
@@ -71,10 +73,9 @@ export default function Acceso({ plataforma = false, registro = false, success, 
                             ? 'Crea la cuenta de propietario para solicitar la activación.' : 'Ingresa el identificador de tu negocio y tus credenciales.'}</p>
                     </header>
                     {success || <form ref={formRef} className="jd-access-form" onSubmit={onSubmit} aria-busy={busy}
-                        autoComplete={registro ? undefined : 'off'}
+                        autoComplete={registro ? undefined : 'on'}
                         onPointerDown={registro ? undefined : permitirEscritura}
-                        onFocus={registro ? undefined : permitirEscritura}
-                        onBlur={registro ? undefined : protegerCampo}>
+                        onFocus={registro ? undefined : permitirEscritura}>
                         {error && <p className="jd-access-error" role="alert">{error}</p>}
                         {children}
                         <button className="jd-access-submit" type="submit" disabled={busy}>
