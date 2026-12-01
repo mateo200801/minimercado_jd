@@ -1,0 +1,145 @@
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { join } = require('node:path');
+const test = require('node:test');
+
+const safeDb = /^(jd_test_[a-z0-9_]+)$/.test(process.env.DB_NAME || '') &&
+    process.env.NODE_ENV === 'test' && process.env.DB_HOST === '127.0.0.1';
+if (!safeDb) throw new Error('Configura una base local aislada jd_test_*, con NODE_ENV=test, para ejecutar estas pruebas.');
+
+const app = require('../src/app');
+const db = require('../src/config/db');
+
+test('Dos negocios, permisos, venta concurrente, historial, suspensión y recuperación', async t => {
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(async () => {
+        await new Promise(resolve => server.close(resolve));
+        await db.end();
+    });
+    const url = `http://127.0.0.1:${server.address().port}/api`;
+    const suffix = randomBytes(6).toString('hex');
+    const password = randomBytes(18).toString('hex');
+    const globalUser = 'global_' + suffix;
+
+    async function call(path, status, { token, body, headers = {}, method = body ? 'POST' : 'GET' } = {}) {
+        const response = await fetch(url + path, {
+            method,
+            headers: { ...headers, ...(token ? { Authorization: 'Bearer ' + token } : {}),
+                ...(body ? { 'Content-Type': 'application/json' } : {}) },
+            body: body ? JSON.stringify(body) : undefined
+        });
+        const data = await response.json();
+        assert.equal(response.status, status, method + ' ' + path + ': ' + (data.message || data.error?.message || ''));
+        return data;
+    }
+
+    const bootstrap = spawn(process.execPath, [join(__dirname, '../scripts/crear-superadministrador.js'), globalUser],
+        { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    bootstrap.stdin.end(password);
+    const [bootstrapCode] = await once(bootstrap, 'close');
+    assert.equal(bootstrapCode, 0, 'El comando de inicialización debe crear la cuenta global');
+    await call('/health', 200);
+    await call('/health', 403, { headers: { Origin: 'https://origen-de-prueba.invalid' } });
+    await call('/productos', 401);
+    const platform = (await call('/plataforma/login', 200, { body: { usuario: globalUser, contrasena: password } })).token;
+    await call('/productos', 401, { token: platform });
+
+    const owner = 'dueno_' + suffix;
+    async function register(name) {
+        return (await call('/auth/registro-negocio', 201, {
+            body: { nombreNegocio: name + suffix, nombrePropietario: 'Propietario de prueba', usuario: owner, contrasena: password }
+        })).negocio;
+    }
+    const a = await register('Negocio A ');
+    const b = await register('Negocio B ');
+    const access = (business, usuario = owner) => ({ body: { slug: business.slug, usuario, contrasena: password } });
+    await call('/auth/login', 403, access(a));
+    const updateBusiness = (business, estadoAnterior, estado, code = 200) =>
+        call(`/plataforma/negocios/${business.id_negocio}/estado`, code,
+            { token: platform, method: 'PATCH', body: { estado, estadoAnterior } });
+    await updateBusiness(a, 'Pendiente', 'Activo');
+    await updateBusiness(b, 'Pendiente', 'Activo');
+    await updateBusiness(a, 'Pendiente', 'Activo', 409);
+
+    const tokenA = (await call('/auth/login', 200, access(a))).token;
+    const tokenB = (await call('/auth/login', 200, access(b))).token;
+    await call('/plataforma/negocios', 401, { token: tokenA });
+    assert.equal((await call('/plataforma/negocios?q=' + b.slug + '&estado=Activo', 200, { token: platform })).total, 1);
+    assert.ok((await call('/plataforma/resumen', 200, { token: platform })).porEstado.Activo >= 2);
+
+    const categoryA = (await call('/categorias', 201, { token: tokenA, body: { nombre: 'Alimentos' } })).categoria.id_categoria;
+    const categoryB = (await call('/categorias', 201, { token: tokenB, body: { nombre: 'Alimentos' } })).categoria.id_categoria;
+    await call('/categorias', 409, { token: tokenA, body: { nombre: 'Alimentos' } });
+    const barcode = '123-' + suffix;
+    const item = { codigo_barras: barcode, descripcion: 'Producto de prueba', costo_unitario: 600,
+        precio_venta: 1000, stock_actual: 4, stock_minimo: 2, es_perecedero: 0 };
+    const product = (token, category, status = 201) =>
+        call('/productos', status, { token, body: { ...item, id_categoria: category } });
+    await product(tokenA, categoryB, 400);
+    const productA = (await product(tokenA, categoryA)).id;
+    const productB = (await product(tokenB, categoryB)).id;
+    assert.deepEqual((await call('/productos?id_negocio=' + b.id_negocio, 200, { token: tokenA })).productos.map(p => p.id_producto), [productA]);
+    assert.equal((await call('/productos/codigo/' + barcode, 200, { token: tokenB })).producto.id_producto, productB);
+
+    const cashier = 'cajero_' + suffix;
+    const cashierDetails = { nombre: 'Cajero de prueba', usuario: cashier, contrasena: password, permisos: ['pos', 'dashboard'], id_rol: 1 };
+    const cashierId = (await call('/usuarios', 201, { token: tokenA, body: cashierDetails })).id;
+    const cashierToken = (await call('/auth/login', 200, access(a, cashier))).token;
+    await call('/categorias', 403, { token: cashierToken });
+    await call('/ventas', 403, { token: cashierToken });
+    await call('/usuarios', 403, { token: cashierToken });
+    await call('/usuarios/' + cashierId, 404, { token: tokenB, method: 'PUT', body: cashierDetails });
+    await call('/plataforma/resumen', 401, { token: cashierToken });
+
+    const sale = { numero_factura: 'FAC-' + randomUUID(), metodo_pago: 'Mixto', monto_efectivo: 1200,
+        monto_transferencia: 800, carrito: [{ id_producto: productA, cantidad: 2 }] };
+    await call('/ventas', 400, { token: cashierToken, body: { ...sale, carrito: [{ id_producto: productB, cantidad: 2 }] } });
+    const send = () => fetch(url + '/ventas', { method: 'POST', headers: {
+        Authorization: 'Bearer ' + cashierToken, 'Content-Type': 'application/json' }, body: JSON.stringify(sale) });
+    const concurrent = await Promise.all([send(), send()]);
+    assert.deepEqual(concurrent.map(result => result.status).sort(), [200, 201]);
+    const tickets = await Promise.all(concurrent.map(result => result.json()));
+    const [{ ticket }] = tickets;
+    assert.equal(tickets[1].ticket.idVenta, ticket.idVenta);
+    assert.equal(ticket.total, 2000);
+    const stock = async token => Number((await call('/productos/codigo/' + barcode, 200, { token })).producto.stock_actual);
+    assert.equal(await stock(tokenA), 2);
+    assert.equal(await stock(tokenB), 4);
+    await call('/productos/' + productA, 409, { token: tokenA, method: 'PUT', body: { ...item, id_categoria: categoryA, stock_actual: 3, stock_anterior: 4 } });
+    await call('/productos/' + productA, 200, { token: tokenA, method: 'PUT', body: { ...item, id_categoria: categoryA, costo_unitario: 900, stock_actual: 4, stock_anterior: 4 } });
+    assert.equal(await stock(tokenA), 2);
+    await call('/ventas', 409, { token: cashierToken, body: { ...sale, monto_efectivo: 1100 } });
+    assert.equal((await call('/ventas', 200, { token: tokenA })).ventas.length, 1);
+    assert.equal((await call('/ventas', 200, { token: tokenB })).ventas.length, 0);
+    assert.equal(Number((await call('/dashboard', 200, { token: cashierToken })).resumen.ventasTotales), 2000);
+    assert.equal(Number((await call('/dashboard?id_negocio=' + a.id_negocio, 200, { token: tokenB })).resumen.ventasTotales), 0);
+    const { corte } = await call('/corte/detalle?id_cajero=' + cashierId, 200, { token: tokenA });
+    assert.equal(Number(corte.efectivo), 1200);
+    assert.equal(Number(corte.transferencia), 800);
+    assert.equal(Number(corte.gananciaTotal), 800);
+
+    await call('/usuarios/' + cashierId, 200, { token: tokenA, method: 'PUT', body: { ...cashierDetails, contrasena: '', permisos: ['pos'] } });
+    await call('/dashboard', 403, { token: cashierToken });
+    await call('/usuarios/' + cashierId, 200, { token: tokenA, method: 'DELETE' });
+    await call('/productos', 401, { token: cashierToken });
+    assert.equal((await call('/ventas', 200, { token: tokenA })).ventas.length, 1);
+    await call('/usuarios/' + cashierId + '/activar', 200, { token: tokenA, method: 'PUT' });
+    await call('/productos', 401, { token: cashierToken });
+    await call('/auth/login', 200, access(a, cashier));
+
+    await updateBusiness(a, 'Activo', 'Suspendido');
+    await call('/auth/login', 403, access(a));
+    await call('/ventas', 401, { token: tokenA });
+    await updateBusiness(a, 'Suspendido', 'Activo');
+    await call('/ventas', 401, { token: tokenA });
+    const restored = (await call('/auth/login', 200, access(a))).token;
+    assert.equal((await call('/ventas', 200, { token: restored })).ventas.length, 1);
+    await call('/ventas/' + ticket.idVenta, 404, { token: tokenB, method: 'DELETE' });
+    await call('/ventas/' + ticket.idVenta, 200, { token: restored, method: 'DELETE', body: { motivo: 'Prueba de anulación' } });
+    assert.equal(await stock(restored), 4);
+    assert.equal((await call('/ventas', 200, { token: restored })).ventas[0].estado, 'Anulada');
+    assert.equal(Number((await call('/dashboard', 200, { token: restored })).resumen.ventasTotales), 0);
+});

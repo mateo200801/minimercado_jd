@@ -1,0 +1,524 @@
+
+/* =====================================
+   INVENTARIO - DISEÑO GENERAL
+===================================== */
+
+.inventario {
+    min-height: 100vh;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 28px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+/* BARRA SUPERIOR */
+
+.inv-barra-superior {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    background: #ffffff;
+    padding: 20px 24px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+    margin-bottom: 22px;
+}
+
+.inv-buscador {
+    width: 400px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 13px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font-size: 14px;
+    color: #1e293b;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.inv-buscador:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.inv-buscador::placeholder {
+    color: #94a3b8;
+}
+
+.inv-btn-nuevo {
+    background: linear-gradient(135deg, #244d70, #173f5f);
+    color: white;
+    border: none;
+    padding: 13px 21px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.inv-btn-nuevo:hover {
+    background: #102a43;
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px rgba(23, 63, 95, 0.2);
+}
+
+/* TABLA DE PRODUCTOS */
+
+.inv-contenedor-tabla {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow-x: auto;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+.inventario table {
+    width: 100%;
+    border-collapse: separate !important;
+    border-spacing: 0;
+    text-align: left;
+    color: #334155;
+}
+
+.inventario table thead {
+    background: #edf3f8;
+}
+
+.inventario table th {
+    padding: 16px 14px;
+    color: #334e68;
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.7px;
+    border-bottom: 1px solid #dbe5ef;
+    white-space: nowrap;
+}
+
+.inventario table td {
+    padding: 15px 14px;
+    font-size: 14px;
+    border-bottom: 1px solid #edf1f5;
+    vertical-align: middle;
+}
+
+.inventario table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.inventario table tbody tr:nth-child(even) {
+    background: #fafcff;
+}
+
+.inventario table tbody tr:hover {
+    background: #eff6ff;
+}
+
+.inventario table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* CÓDIGO Y DESCRIPCIÓN */
+
+.inv-codigo {
+    color: #64748b;
+    font-size: 13px !important;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.inv-descripcion {
+    color: #1e293b;
+    font-weight: 650;
+}
+
+/* PRECIO */
+
+.inv-precio {
+    color: #15803d !important;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* EXISTENCIAS */
+
+.inv-stock {
+    display: inline-block;
+    min-width: 30px;
+    text-align: center;
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.inv-stock-normal {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.inv-stock-bajo {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+/* BOTONES DE ACCIONES */
+
+.inv-acciones {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+}
+
+.inv-btn-accion {
+    width: 34px;
+    height: 34px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    background: #e7eef6;
+    color: #244d70;
+    border: 1px solid #d4e0ec;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.inv-btn-accion:hover {
+    background: #244d70;
+    color: white;
+    transform: translateY(-2px);
+}
+
+/* FORMULARIO CREAR Y EDITAR */
+
+.inv-formulario-pagina {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 30px;
+    background: #f1f5f9;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+.inv-btn-volver {
+    padding: 11px 17px;
+    margin-bottom: 20px;
+    background: #ffffff;
+    color: #244d70;
+    border: 1px solid #dbe5ef;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.inv-btn-volver:hover {
+    background: #e7eef6;
+}
+
+.inv-formulario-tarjeta {
+    background: #ffffff;
+    padding: 32px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    max-width: 620px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 25px rgba(15, 23, 42, 0.07);
+    margin: 0 auto;
+}
+
+.inv-formulario-tarjeta h2 {
+    color: #173f5f;
+    font-size: 23px;
+    font-weight: 750;
+    margin: 0 0 25px;
+    padding-bottom: 17px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.inv-formulario {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.inv-formulario input:not([type="checkbox"]),
+.inv-formulario select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e293b;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.inv-formulario input:focus,
+.inv-formulario select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.inv-formulario input::placeholder {
+    color: #94a3b8;
+}
+
+.inv-formulario label {
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.inv-fila-campos {
+    display: flex;
+    gap: 12px;
+}
+
+.inv-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 1;
+    min-width: 0;
+}
+
+.inv-perecedero {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 5px 0;
+}
+
+.inv-perecedero input {
+    width: 18px;
+    height: 18px;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+.inv-perecedero label {
+    cursor: pointer;
+}
+
+.inv-btn-guardar {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: white;
+    padding: 14px;
+    border: none;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: 750;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 10px rgba(22, 163, 74, 0.16);
+}
+
+.inv-btn-guardar:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(22, 163, 74, 0.25);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 700px) {
+    .inventario {
+        padding: 15px;
+    }
+
+    .inv-barra-superior {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 16px;
+    }
+
+    .inv-buscador {
+        width: 100%;
+    }
+
+    .inv-btn-nuevo {
+        justify-content: center;
+    }
+
+    .inv-formulario-pagina {
+        padding: 15px;
+    }
+
+    .inv-formulario-tarjeta {
+        padding: 21px;
+    }
+
+    .inv-fila-campos {
+        flex-direction: column;
+    }
+
+    .inventario table {
+        min-width: 650px;
+    }
+}
+/* MODAL DE CONFIRMACIÓN */
+.inv-modal-fondo {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+.inv-modal-contenido {
+    background: #ffffff;
+    width: 100%;
+    max-width: 420px;
+    padding: 30px;
+    border-radius: 18px;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    animation: invAparecer 0.2s ease;
+}
+
+.inv-modal-icono {
+    width: 55px;
+    height: 55px;
+    margin: 0 auto 15px;
+    border-radius: 50%;
+    background: #fff1f0;
+    color: #dc2626;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.inv-modal-contenido h3 {
+    color: #1e293b;
+    font-size: 21px;
+    margin: 0 0 10px;
+}
+
+.inv-modal-contenido p {
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.inv-modal-acciones {
+    display: flex;
+    gap: 12px;
+}
+
+.inv-modal-acciones button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 9px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.inv-modal-cancelar {
+    background: #e2e8f0;
+    color: #334155;
+}
+
+.inv-modal-cancelar:hover {
+    background: #cbd5e1;
+}
+
+.inv-modal-eliminar {
+    background: #dc2626;
+    color: white;
+}
+
+.inv-modal-eliminar:hover {
+    background: #b91c1c;
+}
+
+@keyframes invAparecer {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+
+/* CONTROL DE EXISTENCIAS DENTRO DE EDITAR PRODUCTO */
+
+.inv-stock-editor {
+    background: #f1f7fc;
+    border: 1px solid #d8e7f3;
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.inv-stock-editor > div:first-child strong {
+    color: #173f5f;
+    font-size: 15px;
+}
+
+.inv-stock-editor > div:first-child p {
+    color: #64748b;
+    font-size: 13px;
+    margin: 5px 0 0;
+    line-height: 1.5;
+}
+
+.inv-stock-actual {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: #ffffff;
+    padding: 13px;
+    border: 1px solid #dbe5ef;
+    border-radius: 9px;
+}
+
+.inv-stock-actual span {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.inv-stock-actual strong {
+    color: #15803d;
+    font-size: 16px;
+}
+
+.inv-stock-editor small {
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+    .inv-stock-actual {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

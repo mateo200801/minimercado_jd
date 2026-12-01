@@ -1,5 +1,6 @@
 
 const db = require('../config/db');
+const { createHash, randomUUID } = require('node:crypto');
 
 const STOCK_MAXIMO = 2147483647;
 const TOTAL_MAXIMO_CENTAVOS = 9999999999;
@@ -108,7 +109,7 @@ const registrarVenta = async (req, res, next) => {
             monto_efectivo,
             monto_transferencia,
             carrito
-        } = req.body;
+        } = req.body || {};
 
         if (!Array.isArray(carrito) || carrito.length === 0) {
             throw errorValidacion(
@@ -175,21 +176,62 @@ const registrarVenta = async (req, res, next) => {
             );
         }
 
-        connection = await db.getConnection();
+        const folioFactura = numero_factura === undefined ? 'FAC-' + randomUUID() : numero_factura;
+        if (typeof folioFactura !== 'string' || !/^[a-zA-Z0-9_.-]{1,50}$/.test(folioFactura)) {
+            throw errorValidacion('El número de factura no es válido.');
+        }
+        const productosOrdenados = [...cantidadesPorProducto].sort(([a], [b]) => a - b);
+        const huella = createHash('sha256').update(JSON.stringify([
+            metodo, monto_recibido, monto_efectivo, monto_transferencia, productosOrdenados
+        ])).digest();
 
+        connection = await db.getConnection();
         await connection.beginTransaction();
         transaccionIniciada = true;
 
-        // Consultar precios reales y bloquear los productos.
+        const [[sesion]] = await connection.execute(`
+            SELECT u.activo, n.estado, u.version_sesion AS usuario, n.version_sesion AS negocio
+            FROM usuarios u JOIN negocios n ON n.id_negocio = u.id_negocio
+            WHERE u.id_negocio = ? AND u.id_usuario = ? FOR SHARE
+        `, [idNegocio, idCajero]);
+        if (!sesion?.activo || sesion.estado !== 'Activo' ||
+            sesion.usuario !== req.usuario.version_usuario || sesion.negocio !== req.usuario.version_negocio) {
+            throw Object.assign(new Error('La sesión ya no está activa.'), { statusCode: 401 });
+        }
+
+        try {
+            await connection.execute(`
+                INSERT INTO ventas_solicitudes (id_negocio, clave, id_cajero, huella) VALUES (?, ?, ?, ?)
+            `, [idNegocio, folioFactura, idCajero, huella]);
+        } catch (error) {
+            if (error.code !== 'ER_DUP_ENTRY') throw error;
+            const [[registrada]] = await connection.execute(`
+                SELECT s.huella, s.id_cajero, v.id_venta, v.total, v.estado
+                FROM ventas_solicitudes s JOIN ventas v
+                    ON v.id_negocio = s.id_negocio AND v.id_venta = s.id_venta
+                WHERE s.id_negocio = ? AND s.clave = ? FOR UPDATE
+            `, [idNegocio, folioFactura]);
+            if (!registrada || !huella.equals(registrada.huella) || registrada.id_cajero !== idCajero ||
+                registrada.estado !== 'Completada') {
+                throw Object.assign(new Error('El folio ya pertenece a otra operación.'), { statusCode: 409 });
+            }
+            await connection.rollback();
+            transaccionIniciada = false;
+            return res.json({ success: true, message: 'La venta ya estaba registrada.',
+                ticket: { idVenta: registrada.id_venta, total: Number(registrada.total) } });
+        }
+
+        // Consultar precios reales y bloquear los productos en un orden fijo.
         const productosVenta = [];
         let totalCentavos = 0;
 
-        for (const [idProducto, cantidad] of cantidadesPorProducto) {
+        for (const [idProducto, cantidad] of productosOrdenados) {
             const [productos] = await connection.query(
                 `SELECT
                     id_producto,
                     descripcion,
                     precio_venta,
+                    costo_unitario,
                     stock_actual
                  FROM productos
                  WHERE id_producto = ?
@@ -253,6 +295,7 @@ const registrarVenta = async (req, res, next) => {
                 id_producto: idProducto,
                 cantidad,
                 precio_unitario: desdeCentavos(precioCentavos),
+                costo_historico: producto.costo_unitario,
                 subtotal: desdeCentavos(importeCentavos)
             });
         }
@@ -280,7 +323,7 @@ const registrarVenta = async (req, res, next) => {
 
             if (
                 !Number.isSafeInteger(recibidoCentavos) ||
-                recibidoCentavos < totalCentavos
+                recibidoCentavos < totalCentavos || recibidoCentavos > TOTAL_MAXIMO_CENTAVOS
             ) {
                 throw errorValidacion(
                     'El dinero recibido no alcanza para pagar la venta.'
@@ -330,18 +373,6 @@ const registrarVenta = async (req, res, next) => {
         const recibido = desdeCentavos(recibidoCentavos);
         const cambio = desdeCentavos(cambioCentavos);
 
-        const folioFactura =
-            numero_factura || 'FAC-' + Date.now();
-
-        if (
-            typeof folioFactura !== 'string' ||
-            folioFactura.trim().length === 0
-        ) {
-            throw errorValidacion(
-                'El número de factura no es válido.'
-            );
-        }
-
         const esquemaVentas = await obtenerColumnasVentas(
             connection
         );
@@ -366,6 +397,7 @@ const registrarVenta = async (req, res, next) => {
                     id_negocio,
                     numero_factura,
                     id_cajero,
+                    id_cajero_verificado,
                     metodo_pago,
                     subtotal,
                     total,
@@ -375,10 +407,11 @@ const registrarVenta = async (req, res, next) => {
                     monto_transferencia,
                     estado
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Completada')`,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Completada')`,
                 [
                     idNegocio,
                     folioFactura.trim(),
+                    idCajero,
                     idCajero,
                     metodo,
                     totalVenta,
@@ -395,6 +428,7 @@ const registrarVenta = async (req, res, next) => {
                     id_negocio,
                     numero_factura,
                     id_cajero,
+                    id_cajero_verificado,
                     metodo_pago,
                     subtotal,
                     total,
@@ -402,10 +436,11 @@ const registrarVenta = async (req, res, next) => {
                     devuelta,
                     estado
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Completada')`,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Completada')`,
                 [
                     idNegocio,
                     folioFactura.trim(),
+                    idCajero,
                     idCajero,
                     metodo,
                     totalVenta,
@@ -427,16 +462,18 @@ const registrarVenta = async (req, res, next) => {
                     id_producto,
                     cantidad,
                     precio_unitario,
-                    subtotal
+                    subtotal,
+                    costo_historico
                 )
-                VALUES (?, ?, ?, ?, ?, ?)`,
+                VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [
                     idNegocio,
                     idVentaGenerado,
                     item.id_producto,
                     item.cantidad,
                     item.precio_unitario,
-                    item.subtotal
+                    item.subtotal,
+                    item.costo_historico
                 ]
             );
 
@@ -462,6 +499,9 @@ const registrarVenta = async (req, res, next) => {
             }
         }
 
+        await connection.execute(`
+            UPDATE ventas_solicitudes SET id_venta = ? WHERE id_negocio = ? AND clave = ?
+        `, [idVentaGenerado, idNegocio, folioFactura]);
         await connection.commit();
         transaccionIniciada = false;
 
@@ -481,7 +521,7 @@ const registrarVenta = async (req, res, next) => {
             } catch (errorRollback) {
                 console.error(
                     'Error al revertir el registro de venta:',
-                    errorRollback
+                    errorRollback.code || errorRollback.name
                 );
             }
         }
@@ -500,7 +540,6 @@ const registrarVenta = async (req, res, next) => {
             });
         }
 
-        console.error('Error al registrar venta:', error);
         next(error);
 
     } finally {
@@ -691,7 +730,7 @@ const obtenerVentas = async (req, res, next) => {
         });
 
     } catch (error) {
-        console.error('Error al obtener ventas:', error);
+
         next(error);
     }
 };
@@ -705,6 +744,10 @@ const cancelarVenta = async (req, res, next) => {
     try {
         const idVenta = Number(req.params.idVenta);
         const idNegocio = obtenerIdNegocio(req);
+        const motivo = req.body?.motivo ?? 'Anulación desde historial';
+        if (typeof motivo !== 'string' || !motivo.trim() || motivo.length > 500) {
+            return res.status(400).json({ success: false, message: 'Indica un motivo válido de hasta 500 caracteres.' });
+        }
 
         if (!Number.isInteger(idVenta) || idVenta <= 0) {
             return res.status(400).json({
@@ -834,6 +877,11 @@ const cancelarVenta = async (req, res, next) => {
             );
         }
 
+        await connection.execute(`
+            INSERT INTO anulaciones_devoluciones (id_negocio, id_venta, id_administrador, motivo)
+            VALUES (?, ?, ?, ?)
+        `, [idNegocio, idVenta, req.usuario.id_usuario, motivo.trim()]);
+
         // Marcar venta como anulada.
         await connection.query(
             `UPDATE ventas
@@ -858,7 +906,7 @@ const cancelarVenta = async (req, res, next) => {
             } catch (errorRollback) {
                 console.error(
                     'Error al revertir la anulación de venta:',
-                    errorRollback
+                    errorRollback.code || errorRollback.name
                 );
             }
         }
@@ -874,7 +922,6 @@ const cancelarVenta = async (req, res, next) => {
             });
         }
 
-        console.error('Error al cancelar venta:', error);
         next(error);
 
     } finally {

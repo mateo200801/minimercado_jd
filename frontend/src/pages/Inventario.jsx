@@ -1,202 +1,805 @@
+
+import API_URL, { apiFetch } from '../config/api';
 import React, { useState, useEffect } from 'react';
+import './Inventario.css';
+import Notificaciones from '../components/Notificaciones';
+
+const obtenerHeadersAuth = () => {
+    const sesion = JSON.parse(
+        localStorage.getItem('sesion_pos') || '{}'
+    );
+
+    return {
+        Authorization: `Bearer ${sesion.token || ''}`
+    };
+};
 
 export default function Inventario() {
-    const sesion = JSON.parse(localStorage.getItem('sesion_pos')) || { usuario: { rol: 'CAJERO' } };
+    const sesion = JSON.parse(localStorage.getItem('sesion_pos')) || {
+        usuario: { rol: 'CAJERO' }
+    };
+
     const esAdmin = sesion.usuario.rol.toUpperCase() === 'ADMIN';
 
     const [productos, setProductos] = useState([]);
     const [categorias, setCategorias] = useState([]);
+    const [nuevaCategoria, setNuevaCategoria] = useState('');
+    const [guardandoCategoria, setGuardandoCategoria] = useState(false);
     const [busqueda, setBusqueda] = useState('');
-    const [vistaModulo, setVistaModulo] = useState('catalogo'); 
+    const [vistaModulo, setVistaModulo] = useState('catalogo');
     const [productoSelec, setProductoSelec] = useState(null);
-    const [form, setForm] = useState({ 
-        codigo_barras: '', 
-        descripcion: '', 
-        id_categoria: 1, 
-        costo_unitario: '', 
-        precio_venta: '', 
-        stock_actual: '', 
+
+    const [mensaje, setMensaje] = useState('');
+    const [tipoNotificacion, setTipoNotificacion] = useState('exito');
+
+    const [mostrarModalEliminar, setMostrarModalEliminar] = useState(false);
+    const [idProductoEliminar, setIdProductoEliminar] = useState(null);
+
+    const [form, setForm] = useState({
+        codigo_barras: '',
+        descripcion: '',
+        id_categoria: 1,
+        costo_unitario: '',
+        precio_venta: '',
+        stock_actual: '',
         stock_minimo: '',
-        es_perecedero: 0 
+        es_perecedero: 0
     });
 
-    const cargarDatos = () => {
-        fetch('http://localhost:4000/api/productos')
-            .then(res => res.json())
-            .then(data => { if (data.success) setProductos(data.productos); })
-            .catch(err => console.error(err));
-            
-        fetch('http://localhost:4000/api/categorias')
-            .then(res => res.json())
-            .then(data => { if (data.success) setCategorias(data.categorias); })
-            .catch(err => console.error(err));
+    const mostrarNotificacion = (texto, tipo = 'exito') => {
+        setMensaje(texto);
+        setTipoNotificacion(tipo);
     };
 
-    useEffect(() => { cargarDatos(); }, []);
+    const cerrarNotificacion = () => {
+        setMensaje('');
+    };
 
-    // AQUÍ ESTÁ EL CAMBIO: Se agregó .sort() para ordenar alfabéticamente de la A a la Z ignorando mayúsculas/minúsculas
+    // Formato de dinero con separadores de miles
+    const formatoDinero = (valor) => {
+        return new Intl.NumberFormat('es-CO', {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 2
+        }).format(Number(valor) || 0);
+    };
+
+   // Cargar productos y categorías
+const cargarDatos = () => {
+    const headersAuth = obtenerHeadersAuth();
+
+    apiFetch(`${API_URL}/api/productos`, {
+        headers: headersAuth
+    })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                setProductos(data.productos);
+            }
+        })
+        .catch(err => console.error(err));
+
+    apiFetch(`${API_URL}/api/categorias`, {
+        headers: headersAuth
+    })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                setCategorias(data.categorias);
+            }
+        })
+        .catch(err => console.error(err));
+};
+
+    useEffect(() => {
+        cargarDatos();
+    }, []);
+
+    // Ordenar productos alfabéticamente de la A a la Z
     const productosFiltrados = productos
-        .filter(p => 
-            p.descripcion.toLowerCase().includes(busqueda.toLowerCase()) || 
-            p.codigo_barras.includes(busqueda)
+        .filter(p =>
+            p.descripcion.toLowerCase().includes(busqueda.toLowerCase()) ||
+            String(p.codigo_barras).includes(busqueda)
         )
-        .sort((a, b) => a.descripcion.localeCompare(b.descripcion, 'es', { sensitivity: 'base' }));
+        .sort((a, b) =>
+            a.descripcion.localeCompare(b.descripcion, 'es', {
+                sensitivity: 'base'
+            })
+        );
 
-    const guardarNuevo = async (e) => {
-        e.preventDefault();
-        await fetch('http://localhost:4000/api/productos', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
-        });
-        alert('Producto creado con exito');
-        setVistaModulo('catalogo');
-        cargarDatos();
+    // Valores iniciales del formulario
+    const formularioVacio = {
+        codigo_barras: '',
+        descripcion: '',
+        id_categoria: categorias.length > 0
+            ? categorias[0].id_categoria
+            : 1,
+        costo_unitario: '',
+        precio_venta: '',
+        stock_actual: '',
+        stock_minimo: '',
+        es_perecedero: 0
     };
 
-    const guardarEdicion = async (e) => {
-        e.preventDefault();
-        await fetch(`http://localhost:4000/api/productos/${productoSelec.id_producto}`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form)
-        });
-        alert('Producto actualizado con exito');
-        setVistaModulo('catalogo');
-        cargarDatos();
-    };
-
-    const eliminarProducto = async (id) => {
-        if(window.confirm('¿Eliminar producto permanentemente?')) {
-            await fetch(`http://localhost:4000/api/productos/${id}`, { method: 'DELETE' });
-            cargarDatos();
+    const crearCategoria = async event => {
+        event.preventDefault();
+        setGuardandoCategoria(true);
+        try {
+            const response = await apiFetch(`${API_URL}/api/categorias`, {
+                method: 'POST',
+                headers: { ...obtenerHeadersAuth(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nombre: nuevaCategoria.trim() })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'No se pudo crear la categoría.');
+            setCategorias(previous => [...previous, data.categoria]);
+            setNuevaCategoria('');
+            mostrarNotificacion('Categoría creada.');
+        } catch (error) {
+            mostrarNotificacion(error.message, 'error');
+        } finally {
+            setGuardandoCategoria(false);
         }
     };
 
-    if ((vistaModulo === 'crear' || vistaModulo === 'editar') && esAdmin) {
+    // Crear producto
+    const guardarNuevo = async (e) => {
+        e.preventDefault();
+
+        try {
+            const res = await apiFetch(`${API_URL}/api/productos`, {
+                method: 'POST',
+                headers: {
+    'Content-Type': 'application/json',
+    ...obtenerHeadersAuth()
+},
+                body: JSON.stringify(form)
+            });
+
+            const data = await res.json();
+
+            if (data.success) {
+                mostrarNotificacion('Producto creado con éxito', 'exito');
+                setVistaModulo('catalogo');
+                cargarDatos();
+                window.dispatchEvent(new Event('inventario:actualizado'));
+            } else {
+                mostrarNotificacion(
+                    data.message || 'Error al crear el producto',
+                    'error'
+                );
+            }
+        } catch (error) {
+            mostrarNotificacion(
+                'Error de conexión con el servidor',
+                'error'
+            );
+        }
+    };
+
+    // Actualizar producto, incluyendo sus existencias
+    const guardarEdicion = async (e) => {
+        e.preventDefault();
+
+        const nuevoStock = Number(form.stock_actual);
+
+        if (
+            form.stock_actual === '' ||
+            !Number.isInteger(nuevoStock) ||
+            nuevoStock < 0
+        ) {
+            mostrarNotificacion(
+                'El stock debe ser un número entero y no puede ser negativo.',
+                'advertencia'
+            );
+            return;
+        }
+
+        try {
+            const res = await apiFetch(
+                `${API_URL}/api/productos/${productoSelec.id_producto}`,
+                {
+                    method: 'PUT',
+                   headers: {
+    'Content-Type': 'application/json',
+    ...obtenerHeadersAuth()
+},
+                    body: JSON.stringify({
+                        ...form,
+                        stock_actual: nuevoStock,
+                        stock_anterior: Number(productoSelec.stock_actual)
+                    })
+                }
+            );
+
+            const data = await res.json();
+
+            if (data.success) {
+                mostrarNotificacion(
+                    'Producto y existencias actualizados con éxito',
+                    'exito'
+                );
+
+                setVistaModulo('catalogo');
+                setProductoSelec(null);
+                cargarDatos();
+
+                window.dispatchEvent(
+                    new Event('inventario:actualizado')
+                );
+            } else {
+                mostrarNotificacion(
+                    data.message || 'Error al actualizar el producto',
+                    'error'
+                );
+            }
+        } catch (error) {
+            mostrarNotificacion(
+                'Error de conexión con el servidor',
+                'error'
+            );
+        }
+    };
+
+    // Abrir formulario de creación
+    const abrirCrear = () => {
+        setForm(formularioVacio);
+        setProductoSelec(null);
+        setVistaModulo('crear');
+    };
+
+    // Abrir formulario de edición
+    const abrirEditar = (producto) => {
+        setForm({
+            codigo_barras: producto.codigo_barras ?? '',
+            descripcion: producto.descripcion ?? '',
+            id_categoria: producto.id_categoria,
+            costo_unitario: producto.costo_unitario ?? '',
+            precio_venta: producto.precio_venta ?? '',
+            stock_actual: String(producto.stock_actual ?? 0),
+            stock_minimo: String(producto.stock_minimo ?? 0),
+            es_perecedero: Number(producto.es_perecedero) || 0
+        });
+
+        setProductoSelec(producto);
+        setVistaModulo('editar');
+    };
+
+    // Mostrar confirmación para eliminar producto
+    const eliminarProducto = (id) => {
+        setIdProductoEliminar(id);
+        setMostrarModalEliminar(true);
+    };
+
+    // Confirmar eliminación
+    const confirmarEliminarProducto = async () => {
+        try {
+           const res = await apiFetch(
+    `${API_URL}/api/productos/${idProductoEliminar}`,
+    {
+        method: 'DELETE',
+        headers: obtenerHeadersAuth()
+    }
+);
+
+            const data = await res.json();
+
+            if (data.success) {
+                mostrarNotificacion(data.message, 'exito');
+                cargarDatos();
+
+                window.dispatchEvent(
+                    new Event('inventario:actualizado')
+                );
+            } else {
+                mostrarNotificacion(
+                    data.message || 'No se pudo eliminar el producto',
+                    'error'
+                );
+            }
+        } catch (error) {
+            mostrarNotificacion(
+                'Error de conexión con el servidor',
+                'error'
+            );
+        }
+
+        setMostrarModalEliminar(false);
+        setIdProductoEliminar(null);
+    };
+
+    // FORMULARIO DE CREACIÓN Y EDICIÓN
+    if (
+        (vistaModulo === 'crear' || vistaModulo === 'editar') &&
+        esAdmin
+    ) {
         return (
-            <div style={{ padding: '30px' }}>
-                <button onClick={() => setVistaModulo('catalogo')} style={{ padding: '8px 15px', marginBottom: '20px', cursor: 'pointer' }}>⬅ Volver al Catálogo</button>
-                <div style={{ background: 'white', padding: '30px', borderRadius: '8px', maxWidth: '600px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', margin: '0 auto' }}>
-                    <h2>{vistaModulo === 'crear' ? '📦 Crear Nuevo Producto' : '✏️ Editar Producto'}</h2>
-                    <form onSubmit={vistaModulo === 'crear' ? guardarNuevo : guardarEdicion} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                        <input type="text" placeholder="Código de barras" value={form.codigo_barras} onChange={e => setForm({...form, codigo_barras: e.target.value})} required style={inputStyle} />
-                        <input type="text" placeholder="Descripción / Nombre" value={form.descripcion} onChange={e => setForm({...form, descripcion: e.target.value})} required style={inputStyle} />
-                        
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                            <label style={{ fontSize: '13px', fontWeight: 'bold', color: '#475569' }}>Categoría (MySQL):</label>
-                            <select value={form.id_categoria} onChange={e => setForm({...form, id_categoria: parseInt(e.target.value)})} style={inputStyle}>
+            <div className="inv-formulario-pagina">
+
+                <Notificaciones
+                    mensaje={mensaje}
+                    tipo={tipoNotificacion}
+                    onCerrar={cerrarNotificacion}
+                />
+
+                <button
+                    className="inv-btn-volver"
+                    onClick={() => {
+                        setVistaModulo('catalogo');
+                        setProductoSelec(null);
+                    }}
+                >
+                    ⬅️ Volver al Catálogo
+                </button>
+
+                <div className="inv-formulario-tarjeta">
+
+                    <h2>
+                        {vistaModulo === 'crear'
+                            ? '📦 Crear Nuevo Producto'
+                            : '✏️ Editar Producto'}
+                    </h2>
+
+                    <form
+                        className="inv-formulario"
+                        onSubmit={
+                            vistaModulo === 'crear'
+                                ? guardarNuevo
+                                : guardarEdicion
+                        }
+                    >
+
+                        {/* Código de barras */}
+                        <div className="inv-campo">
+                            <label htmlFor="codigo_barras">
+                                Código de barras
+                            </label>
+
+                            <input
+                                id="codigo_barras"
+                                type="text"
+                                placeholder="Ingresa el código de barras"
+                                value={form.codigo_barras}
+                                onChange={e =>
+                                    setForm({
+                                        ...form,
+                                        codigo_barras: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+
+                        {/* Descripción */}
+                        <div className="inv-campo">
+                            <label htmlFor="descripcion">
+                                Descripción / Nombre del producto
+                            </label>
+
+                            <input
+                                id="descripcion"
+                                type="text"
+                                placeholder="Ingresa el nombre del producto"
+                                value={form.descripcion}
+                                onChange={e =>
+                                    setForm({
+                                        ...form,
+                                        descripcion: e.target.value
+                                    })
+                                }
+                                required
+                            />
+                        </div>
+
+                        {/* Categoría */}
+                        <div className="inv-campo">
+                            <label htmlFor="id_categoria">
+                                Categoría
+                            </label>
+
+                            <select
+                                id="id_categoria"
+                                value={form.id_categoria}
+                                onChange={e =>
+                                    setForm({
+                                        ...form,
+                                        id_categoria: parseInt(e.target.value)
+                                    })
+                                }
+                                required
+                            >
                                 {categorias.map(cat => (
-                                    <option key={cat.id_categoria} value={cat.id_categoria}>
+                                    <option
+                                        key={cat.id_categoria}
+                                        value={cat.id_categoria}
+                                    >
                                         {cat.id_categoria} - {cat.nombre}
                                     </option>
                                 ))}
                             </select>
                         </div>
 
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                            <input type="number" placeholder="Costo Unitario" value={form.costo_unitario} onChange={e => setForm({...form, costo_unitario: e.target.value})} required style={inputStyle} />
-                            <input type="number" placeholder="Precio de Venta" value={form.precio_venta} onChange={e => setForm({...form, precio_venta: e.target.value})} required style={inputStyle} />
+                        {/* Costos y precios */}
+                        <div className="inv-fila-campos">
+
+                            <div className="inv-campo">
+                                <label htmlFor="costo_unitario">
+                                    Costo unitario
+                                </label>
+
+                                <input
+                                    id="costo_unitario"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="Ej. 2000"
+                                    value={form.costo_unitario}
+                                    onChange={e =>
+                                        setForm({
+                                            ...form,
+                                            costo_unitario: e.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </div>
+
+                            <div className="inv-campo">
+                                <label htmlFor="precio_venta">
+                                    Precio de venta
+                                </label>
+
+                                <input
+                                    id="precio_venta"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="Ej. 2500"
+                                    value={form.precio_venta}
+                                    onChange={e =>
+                                        setForm({
+                                            ...form,
+                                            precio_venta: e.target.value
+                                        })
+                                    }
+                                    required
+                                />
+                            </div>
+
                         </div>
 
-                        {vistaModulo === 'crear' && (
-                            <div style={{ display: 'flex', gap: '10px' }}>
-                                <input type="number" placeholder="Stock Inicial" value={form.stock_actual} onChange={e => setForm({...form, stock_actual: e.target.value})} required style={inputStyle} />
-                                <input type="number" placeholder="Stock Mínimo" value={form.stock_minimo} onChange={e => setForm({...form, stock_minimo: e.target.value})} required style={inputStyle} />
+                        {/* Existencias */}
+                        {vistaModulo === 'crear' ? (
+                            <div className="inv-fila-campos">
+
+                                <div className="inv-campo">
+                                    <label htmlFor="stock_actual">
+                                        Stock inicial
+                                    </label>
+
+                                    <input
+                                        id="stock_actual"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        placeholder="Cantidad inicial"
+                                        value={form.stock_actual}
+                                        onChange={e =>
+                                            setForm({
+                                                ...form,
+                                                stock_actual: e.target.value
+                                            })
+                                        }
+                                        required
+                                    />
+                                </div>
+
+                                <div className="inv-campo">
+                                    <label htmlFor="stock_minimo">
+                                        Stock mínimo
+                                    </label>
+
+                                    <input
+                                        id="stock_minimo"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        placeholder="Cantidad mínima"
+                                        value={form.stock_minimo}
+                                        onChange={e =>
+                                            setForm({
+                                                ...form,
+                                                stock_minimo: e.target.value
+                                            })
+                                        }
+                                        required
+                                    />
+                                </div>
+
                             </div>
+                        ) : (
+                            <>
+                                <div className="inv-stock-editor">
+                                    <div>
+                                        <strong>Control de existencias</strong>
+                                        <p>
+                                            Desde aquí puedes consultar y
+                                            modificar las unidades disponibles.
+                                        </p>
+                                    </div>
+
+                                    <div className="inv-stock-actual">
+                                        <span>Stock actual registrado</span>
+                                        <strong>
+                                            {productoSelec?.stock_actual ?? 0} unidades
+                                        </strong>
+                                    </div>
+
+                                    <div className="inv-campo">
+                                        <label htmlFor="stock_actual">
+                                            Nueva cantidad de stock
+                                        </label>
+
+                                        <input
+                                            id="stock_actual"
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            placeholder="Ingresa la nueva cantidad"
+                                            value={form.stock_actual}
+                                            onChange={e =>
+                                                setForm({
+                                                    ...form,
+                                                    stock_actual: e.target.value
+                                                })
+                                            }
+                                            required
+                                        />
+
+                                        <small>
+                                            Puedes aumentar o disminuir las
+                                            existencias. No se permiten valores
+                                            negativos.
+                                        </small>
+                                    </div>
+                                </div>
+
+                                <div className="inv-campo">
+                                    <label htmlFor="stock_minimo">
+                                        Stock mínimo
+                                    </label>
+
+                                    <input
+                                        id="stock_minimo"
+                                        type="number"
+                                        min="0"
+                                        step="1"
+                                        placeholder="Cantidad mínima"
+                                        value={form.stock_minimo}
+                                        onChange={e =>
+                                            setForm({
+                                                ...form,
+                                                stock_minimo: e.target.value
+                                            })
+                                        }
+                                        required
+                                    />
+                                </div>
+                            </>
                         )}
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '5px 0' }}>
-                            <input 
-                                type="checkbox" 
+                        {/* Producto perecedero */}
+                        <div className="inv-perecedero">
+                            <input
+                                type="checkbox"
                                 id="es_perecedero"
-                                checked={form.es_perecedero === 1} 
-                                onChange={e => setForm({...form, es_perecedero: e.target.checked ? 1 : 0})} 
-                                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                                checked={Number(form.es_perecedero) === 1}
+                                onChange={e =>
+                                    setForm({
+                                        ...form,
+                                        es_perecedero: e.target.checked ? 1 : 0
+                                    })
+                                }
                             />
-                            <label htmlFor="es_perecedero" style={{ fontSize: '14px', fontWeight: 'bold', color: '#475569', cursor: 'pointer' }}>
+
+                            <label htmlFor="es_perecedero">
                                 ¿Es un producto perecedero?
                             </label>
                         </div>
 
-                        <button type="submit" style={{ background: '#16a34a', color: 'white', padding: '12px', border: 'none', borderRadius: '5px', fontWeight: 'bold', cursor: 'pointer' }}>Guardar</button>
+                        <button
+                            type="submit"
+                            className="inv-btn-guardar"
+                        >
+                            Guardar cambios
+                        </button>
+
                     </form>
                 </div>
             </div>
         );
     }
 
+    // CATÁLOGO DE PRODUCTOS
     return (
-        <div style={{ padding: '30px', fontFamily: 'Segoe UI, sans-serif', background: '#f8fafc', minHeight: '100vh', width: '100%', boxSizing: 'border-box' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)', marginBottom: '20px' }}>
-                <input 
-                    type="text" 
-                    placeholder="🔍 Buscar producto por nombre o código..." 
-                    value={busqueda} 
-                    onChange={(e) => setBusqueda(e.target.value)} 
-                    style={{ width: '400px', padding: '12px 15px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '15px' }}
+        <div className="inventario">
+
+            <Notificaciones
+                mensaje={mensaje}
+                tipo={tipoNotificacion}
+                onCerrar={cerrarNotificacion}
+            />
+
+            {/* Modal de confirmación para eliminar */}
+            {mostrarModalEliminar && (
+                <div className="inv-modal-fondo">
+                    <div className="inv-modal-contenido">
+
+                        <div className="inv-modal-icono">
+                            !
+                        </div>
+
+                        <h3>¿Eliminar producto?</h3>
+
+                        <p>
+                            ¿Estás seguro de que deseas eliminar este producto?
+                            Si tiene ventas anteriores, se conservará su
+                            historial mediante su desactivación.
+                        </p>
+
+                        <div className="inv-modal-acciones">
+
+                            <button
+                                type="button"
+                                className="inv-modal-cancelar"
+                                onClick={() => {
+                                    setMostrarModalEliminar(false);
+                                    setIdProductoEliminar(null);
+                                }}
+                            >
+                                Cancelar
+                            </button>
+
+                            <button
+                                type="button"
+                                className="inv-modal-eliminar"
+                                onClick={confirmarEliminarProducto}
+                            >
+                                Sí, eliminar
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Barra superior */}
+            <div className="inv-barra-superior">
+
+                <input
+                    className="inv-buscador"
+                    type="text"
+                    placeholder="🔍 Buscar producto por nombre o código..."
+                    value={busqueda}
+                    onChange={e => setBusqueda(e.target.value)}
                 />
-                
+
                 {esAdmin && (
-                    <button 
-                        onClick={() => { setForm({ codigo_barras: '', descripcion: '', id_categoria: 1, costo_unitario: '', precio_venta: '', stock_actual: '', stock_minimo: '', es_perecedero: 0 }); setVistaModulo('crear'); }} 
-                        style={{ background: '#2563eb', color: 'white', border: 'none', padding: '12px 20px', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}
+                    <button
+                        className="inv-btn-nuevo"
+                        onClick={abrirCrear}
                     >
                         ➕ Nuevo Producto
                     </button>
                 )}
+
             </div>
 
-            <div style={{ background: 'white', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-                    <thead style={{ background: '#f1f5f9', color: '#475569', fontSize: '13px' }}>
+            {/* Tabla de productos */}
+            {esAdmin && <form className="inv-nueva-categoria" onSubmit={crearCategoria}>
+                <label htmlFor="nueva-categoria">Nueva categoría</label>
+                <input id="nueva-categoria" maxLength={100} required value={nuevaCategoria}
+                    onChange={event => setNuevaCategoria(event.target.value)} />
+                <button type="submit" disabled={guardandoCategoria || !nuevaCategoria.trim()} className="inv-btn-nuevo">Crear categoría</button>
+            </form>}
+
+            <div className="inv-contenedor-tabla">
+
+                <table>
+                    <thead>
                         <tr>
-                            <th style={thStyle}>CÓDIGO</th>
-                            <th style={thStyle}>DESCRIPCIÓN</th>
-                            <th style={thStyle}>PRECIO</th>
-                            <th style={thStyle}>STOCK</th>
-                            {esAdmin && <th style={{...thStyle, textAlign: 'center'}}>ACCIONES</th>}
+                            <th>CÓDIGO</th>
+                            <th>DESCRIPCIÓN</th>
+                            <th>PRECIO</th>
+                            <th>STOCK</th>
+
+                            {esAdmin && (
+                                <th style={{ textAlign: 'center' }}>
+                                    ACCIONES
+                                </th>
+                            )}
                         </tr>
                     </thead>
+
                     <tbody>
                         {productosFiltrados.map(p => {
-                            const valorStock = p.stock_actual !== undefined ? p.stock_actual : 0;
-                            const minimoStock = p.stock_minimo !== undefined ? p.stock_minimo : 5;
+
+                            const valorStock = Number(p.stock_actual ?? 0);
+                            const minimoStock = Number(p.stock_minimo ?? 5);
 
                             return (
-                                <tr key={p.id_producto} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                                    <td style={tdStyle}>{p.codigo_barras}</td>
-                                    <td style={{...tdStyle, fontWeight: 'bold', color: '#1e293b'}}>{p.descripcion}</td>
-                                    <td style={{...tdStyle, color: '#16a34a', fontWeight: 'bold'}}>${parseFloat(p.precio_venta).toFixed(2)}</td>
+                                <tr key={p.id_producto}>
+
+                                    <td className="inv-codigo">
+                                        {p.codigo_barras}
+                                    </td>
+
+                                    <td className="inv-descripcion">
+                                        {p.descripcion}
+                                    </td>
+
+                                    <td className="inv-precio">
+                                        ${formatoDinero(p.precio_venta)}
+                                    </td>
+
                                     <td style={tdStyle}>
-                                        <span style={{ 
-                                            padding: '4px 8px', 
-                                            borderRadius: '4px', 
-                                            background: valorStock <= minimoStock ? '#fee2e2' : '#dcfce3', 
-                                            color: valorStock <= minimoStock ? '#dc2626' : '#16a34a', 
-                                            fontWeight: 'bold' 
-                                        }}>
+                                        <span
+                                            className={`inv-stock ${
+                                                valorStock <= minimoStock
+                                                    ? 'inv-stock-bajo'
+                                                    : 'inv-stock-normal'
+                                            }`}
+                                        >
                                             {valorStock}
                                         </span>
                                     </td>
-                                    
+
                                     {esAdmin && (
-                                        <td style={{...tdStyle, textAlign: 'center'}}>
-                                            <button onClick={() => { setForm(p); setProductoSelec(p); setVistaModulo('editar'); }} style={actionBtn} title="Editar Producto">✏️</button>
-                                            <button onClick={() => { 
-                                                const cant = prompt(`¿Cuántas unidades nuevas vas a sumar al stock de ${p.descripcion}?`);
-                                                if(cant && !isNaN(cant)) {
-                                                    fetch(`http://localhost:4000/api/productos/${p.id_producto}/stock`, { 
-                                                        method: 'PUT', 
-                                                        headers: { 'Content-Type': 'application/json' }, 
-                                                        body: JSON.stringify({ cantidad_sumar: parseInt(cant) }) 
-                                                    })
-                                                    .then(() => cargarDatos())
-                                                    .catch(err => alert('Error al actualizar stock'));
-                                                }
-                                            }} style={actionBtn} title="Añadir Stock">➕</button>
-                                            <button onClick={() => eliminarProducto(p.id_producto)} style={actionBtn} title="Eliminar">🗑️</button>
+                                        <td>
+                                            <div className="inv-acciones">
+
+                                                {/* Editar producto y stock */}
+                                                <button
+                                                    onClick={() => abrirEditar(p)}
+                                                    className="inv-btn-accion"
+                                                    title="Editar producto y existencias"
+                                                >
+                                                    ✏️
+                                                </button>
+
+                                                {/* Eliminar producto */}
+                                                <button
+                                                    onClick={() =>
+                                                        eliminarProducto(p.id_producto)
+                                                    }
+                                                    className="inv-btn-accion"
+                                                    title="Eliminar producto"
+                                                >
+                                                    🗑️
+                                                </button>
+
+                                            </div>
                                         </td>
                                     )}
+
                                 </tr>
                             );
                         })}
+
+                        {productosFiltrados.length === 0 && (
+                            <tr>
+                                <td
+                                    colSpan={esAdmin ? 5 : 4}
+                                    style={{
+                                        textAlign: 'center',
+                                        padding: '25px',
+                                        color: '#64748b'
+                                    }}
+                                >
+                                    No se encontraron productos.
+                                </td>
+                            </tr>
+                        )}
+
                     </tbody>
                 </table>
             </div>
@@ -204,7 +807,8 @@ export default function Inventario() {
     );
 }
 
-const inputStyle = { padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', width: '100%', boxSizing: 'border-box' };
-const thStyle = { padding: '15px', borderBottom: '2px solid #e2e8f0' };
-const tdStyle = { padding: '15px', color: '#475569', fontSize: '14px' };
-const actionBtn = { background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '18px', padding: '0 5px', transition: 'transform 0.2s' };
+const tdStyle = {
+    padding: '15px',
+    color: '#475569',
+    fontSize: '14px'
+};

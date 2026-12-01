@@ -1,0 +1,29 @@
+.plataforma {
+    min-height: 100dvh;
+    box-sizing: border-box;
+    background: #f1f5f9;
+    color: #1f3b58;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    font-family: 'Segoe UI', sans-serif;
+}
+.plataforma-acceso { display: grid; place-items: center; background: linear-gradient(135deg, #1f3b58, #0f172a); }
+.plataforma-acceso > form { width: min(100%, 28rem); }
+.plataforma h1, .plataforma h2, .plataforma h3 { margin: 0 0 .75rem; }
+.plataforma header, .plataforma-filtros, .plataforma-paginacion { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
+.plataforma header { justify-content: space-between; margin-bottom: 1rem; }
+.plataforma header p { margin: 0; }
+.plataforma-tarjeta, .plataforma article, .plataforma dialog { padding: 1rem; background: white; border: 1px solid #dbe3ed; border-radius: 12px; box-sizing: border-box; }
+.plataforma-acceso h1 { margin-top: 1rem; }
+.plataforma-resumen, .plataforma-lista { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-bottom: 1rem; }
+.plataforma-resumen strong { display: block; font-size: 1.35rem; }
+.plataforma-filtros, .plataforma-lista { margin-top: 1rem; }
+.plataforma label { display: grid; gap: .35rem; margin-bottom: .85rem; flex: 1 1 10rem; min-width: 0; }
+.plataforma-filtros label { margin-bottom: 0; }
+.plataforma input, .plataforma select { min-width: 0; min-height: 44px; padding: .45rem .65rem; border-radius: 8px; border: 1px solid #a6b6cc; font: inherit; }
+.plataforma button { min-height: 44px; padding: .5rem .9rem; font: inherit; font-weight: 600; border: 0; border-radius: 8px; color: white; background: #1f3b58; cursor: pointer; }
+.plataforma button:disabled { opacity: .65; cursor: default; }
+.plataforma dt { color: #475569; font-size: .85rem; }
+.plataforma dd { margin: 0 0 .55rem; overflow-wrap: anywhere; }
+.plataforma dialog { width: min(calc(100% - 2rem), 30rem); max-height: 90dvh; color: #1f3b58; }
+.plataforma dialog::backdrop { background: rgb(15 23 42 / 65%); }
+.plataforma-paginacion { align-items: center; }

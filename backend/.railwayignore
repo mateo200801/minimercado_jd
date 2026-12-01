@@ -5,3 +5,8 @@ node_modules
 test-db.js
 ver-productos.js
 demo-exposicion.js
+src/database/usuarios.json
+test
+*.bak
+*-antes-*.js
+respaldo*

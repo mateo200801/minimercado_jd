@@ -1,6 +1,7 @@
 
 const db = require('../config/db');
-const jwt = require('jsonwebtoken');
+const { randomBytes } = require('node:crypto');
+const { signSession, validPassword } = require('../config/security');
 const bcrypt = require('bcryptjs');
 
 const modulosDisponibles = [
@@ -121,8 +122,9 @@ const registrarNegocio = async (req, res, next) => {
         const {
             nombreNegocio,
             nombrePropietario,
+            usuario,
             contrasena
-        } = req.body;
+        } = req.body || {};
 
         if (
             typeof nombreNegocio !== 'string' ||
@@ -153,10 +155,10 @@ const registrarNegocio = async (req, res, next) => {
             });
         }
 
-        if (password.length < 8 || password.length > 72) {
+        if (!validPassword(password)) {
             return res.status(400).json({
                 success: false,
-                message: 'La contraseña debe tener entre 8 y 72 caracteres.'
+                message: 'La contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
             });
         }
 
@@ -164,10 +166,13 @@ const registrarNegocio = async (req, res, next) => {
             .replace(/_/g, '-')
             .slice(0, 75) || 'negocio';
 
-        const slug = `${baseSlug}-${Date.now().toString(36)}`;
-
-        const baseUsuario = normalizarTexto(propietario)
-            .slice(0, 45) || 'propietario';
+        const slug = `${baseSlug}-${randomBytes(8).toString('hex')}`;
+        const baseUsuario = usuario === undefined
+            ? normalizarTexto(propietario).slice(0, 45) || 'propietario'
+            : typeof usuario === 'string' ? usuario.trim() : '';
+        if (!/^[a-zA-Z0-9_.-]{1,50}$/.test(baseUsuario) || (usuario !== undefined && baseUsuario.length < 3)) {
+            return res.status(400).json({ success: false, message: 'Ingresa un usuario de 3 a 50 caracteres, sin espacios.' });
+        }
 
         const hash = await bcrypt.hash(password, 12);
 
@@ -235,13 +240,15 @@ const login = async (req, res, next) => {
             usuario,
             password,
             contrasena
-        } = req.body;
+        } = req.body || {};
 
-        const identificadorNegocio = String(slug || negocio || '').trim();
-        const nombreUsuario = String(usuario || '').trim();
-        const passIngresada = String(password || contrasena || '');
+        const identificadorNegocio = typeof (slug || negocio) === 'string' ? (slug || negocio).trim() : '';
+        const nombreUsuario = typeof usuario === 'string' ? usuario.trim() : '';
+        const passIngresada = password ?? contrasena;
 
-        if (!identificadorNegocio || !nombreUsuario || !passIngresada) {
+        if (!identificadorNegocio || identificadorNegocio.length > 100 || !nombreUsuario ||
+            nombreUsuario.length > 50 || typeof passIngresada !== 'string' || !passIngresada ||
+            Buffer.byteLength(passIngresada) > 72) {
             return res.status(400).json({
                 success: false,
                 message: 'Debes ingresar el negocio, el usuario y la contraseña.'
@@ -249,7 +256,7 @@ const login = async (req, res, next) => {
         }
 
         const [negocios] = await db.query(`
-            SELECT id_negocio, nombre, slug, estado
+            SELECT id_negocio, nombre, slug, estado, version_sesion
             FROM negocios
             WHERE slug = ?
             LIMIT 1
@@ -281,7 +288,8 @@ const login = async (req, res, next) => {
                 contrasena,
                 id_rol,
                 id_negocio,
-                activo
+                activo,
+                version_sesion
             FROM usuarios
             WHERE usuario = ?
               AND id_negocio = ?
@@ -327,11 +335,12 @@ const login = async (req, res, next) => {
                     SET contrasena = ?
                     WHERE id_usuario = ?
                       AND id_negocio = ?
-                      AND activo = 1
+                      AND activo = 1 AND version_sesion = ?
                 `, [
                     nuevoHash,
                     user.id_usuario,
-                    user.id_negocio
+                    user.id_negocio,
+                    user.version_sesion
                 ]);
             }
         }
@@ -364,33 +373,13 @@ const login = async (req, res, next) => {
                 .filter(p => modulosDisponibles.includes(p));
         }
 
-        if (
-            !process.env.JWT_SECRET ||
-            process.env.JWT_SECRET.length < 32
-        ) {
-            const error = new Error(
-                'Error de configuración del servidor. No se puede iniciar sesión.'
-            );
-            error.statusCode = 500;
-            return next(error);
-        }
-
-        const rol = Number(user.id_rol) === 1
-            ? 'ADMIN'
-            : 'CAJERO';
-
-        const token = jwt.sign(
-            {
-                id_usuario: user.id_usuario,
-                id_negocio: user.id_negocio,
-                nombre: user.nombre,
-                usuario: user.usuario,
-                rol,
-                id_rol: user.id_rol
-            },
-            process.env.JWT_SECRET,
-            { expiresIn: '8h' }
-        );
+        const rol = Number(user.id_rol) === 1 ? 'ADMIN' : 'CAJERO';
+        const token = signSession('negocio', {
+            id_usuario: user.id_usuario,
+            id_negocio: user.id_negocio,
+            version_usuario: user.version_sesion,
+            version_negocio: negocioEncontrado.version_sesion
+        });
 
         res.json({
             success: true,
@@ -435,7 +424,7 @@ const crearUsuario = async (req, res, next) => {
             usuario,
             contrasena,
             permisos
-        } = req.body;
+        } = req.body || {};
 
         if (
             typeof nombre !== 'string' ||
@@ -457,10 +446,10 @@ const crearUsuario = async (req, res, next) => {
             });
         }
 
-        if (password.length < 8 || password.length > 72) {
+        if (!validPassword(password)) {
             return res.status(400).json({
                 success: false,
-                message: 'La contraseña debe tener entre 8 y 72 caracteres.'
+                message: 'La contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
             });
         }
 
@@ -595,7 +584,7 @@ const eliminarUsuario = async (req, res, next) => {
 
         await db.query(`
             UPDATE usuarios
-            SET activo = 0
+            SET activo = 0, version_sesion = version_sesion + 1
             WHERE id_usuario = ?
               AND id_negocio = ?
               AND id_rol = 2
@@ -698,7 +687,7 @@ const actualizarUsuario = async (req, res, next) => {
             usuario,
             contrasena,
             permisos
-        } = req.body;
+        } = req.body || {};
 
         if (
             typeof nombre !== 'string' ||
@@ -782,15 +771,13 @@ const actualizarUsuario = async (req, res, next) => {
             String(contrasena).trim() !== ''
         ) {
             if (
-                typeof contrasena !== 'string' ||
-                contrasena.length < 8 ||
-                contrasena.length > 72
+                !validPassword(contrasena)
             ) {
                 await conexion.rollback();
 
                 return res.status(400).json({
                     success: false,
-                    message: 'La nueva contraseña debe tener entre 8 y 72 caracteres.'
+                    message: 'La nueva contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
                 });
             }
 
@@ -798,7 +785,7 @@ const actualizarUsuario = async (req, res, next) => {
 
             await conexion.query(`
                 UPDATE usuarios
-                SET nombre = ?, usuario = ?, contrasena = ?
+                SET nombre = ?, usuario = ?, contrasena = ?, version_sesion = version_sesion + 1
                 WHERE id_usuario = ?
                   AND id_negocio = ?
                   AND id_rol = 2
@@ -826,9 +813,9 @@ const actualizarUsuario = async (req, res, next) => {
         }
 
         await conexion.query(`
-            DELETE FROM permisos_usuario
-            WHERE id_usuario = ?
-        `, [idUsuario]);
+            DELETE p FROM permisos_usuario p JOIN usuarios u ON u.id_usuario = p.id_usuario
+            WHERE p.id_usuario = ? AND u.id_negocio = ?
+        `, [idUsuario, idNegocio]);
 
         for (const modulo of permisosSeleccionados) {
             await conexion.query(`

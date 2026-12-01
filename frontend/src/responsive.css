@@ -1,0 +1,62 @@
+.app-principal { height: 100dvh !important; }
+.area-trabajo { min-width: 0; height: 100dvh !important; }
+.menu-fondo { display: none; }
+.menu-lateral { overflow-y: auto !important; height: 100dvh !important; }
+.corte-tabla, .pv-tabla { max-width: 100%; overflow: auto; }
+.registro-usuario { display: grid; gap: .45rem; margin-bottom: 1rem; color: #334155; font-size: 13px; font-weight: bold; }
+.inv-nueva-categoria { display: flex; align-items: center; flex-wrap: wrap; gap: .625rem; margin: .75rem 0; }
+.inv-nueva-categoria input { min-width: 0; min-height: 40px; padding: .5rem; border: 1px solid #cbd5e1; border-radius: 8px; }
+.inv-nueva-categoria button:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 850px) {
+    .app-principal .menu-lateral {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 100;
+        width: min(280px, 85vw) !important;
+        min-width: 0 !important;
+        padding: 18px !important;
+        transform: translateX(0);
+        transition: transform .2s ease, visibility .2s;
+    }
+    .app-principal .menu-lateral.cerrado {
+        width: min(280px, 85vw) !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 18px !important;
+        visibility: hidden;
+        transform: translateX(-100%);
+    }
+    .menu-fondo {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 99;
+        background: rgb(15 23 42 / 50%);
+        border: 0;
+    }
+    .app-principal .menu-lateral button { min-height: 44px; }
+    .historial-venta { display: block !important; }
+    .historial-lista, .historial-detalle { width: 100% !important; min-width: 0 !important; }
+    .punto-venta { min-height: calc(100dvh - 60px); height: auto !important; }
+    .pv-tabla { min-height: 110px; }
+    .pv-tabla table, .corte-tabla table { min-width: 525px; }
+    .pv-modal-fondo, .inv-modal-fondo { padding: 12px; box-sizing: border-box; }
+    .pv-modal-contenido, .inv-modal-contenido { max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; }
+}
+
+@media (max-width: 550px) {
+    .registro-pagina { padding: 12px !important; }
+    .registro-pagina > div { padding: 20px !important; }
+    .registro-pagina input, .login-campo input, .punto-venta input, .inventario input, .inv-formulario input,
+    .gestion-personal input, .historial-venta input, .corte-caja input { font-size: 16px !important; }
+    .gestion-personal, .corte-caja, .historial-lista, .historial-detalle { padding: 12px !important; }
+    .corte-caja > div { max-width: 100%; box-sizing: border-box; }
+    .corte-caja > div div, .historial-detalle > div { min-width: 0; }
+    .pv-encabezado, .panel-inferior-ticket { flex-wrap: wrap; }
+    .panel-inferior-ticket button, .historial-venta button, .inv-nueva-categoria button { min-height: 44px; }
+    .inv-barra-superior { flex-wrap: wrap; }
+    .inv-nueva-categoria label { width: 100%; }
+    .inv-nueva-categoria input { flex: 1 1 100%; }
+    .inv-fila-campos { display: block !important; }
+}

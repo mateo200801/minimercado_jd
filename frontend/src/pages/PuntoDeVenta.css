@@ -1,0 +1,545 @@
+
+/* =================================
+   PUNTO DE VENTA - DISEÑO GENERAL
+================================= */
+
+.punto-venta {
+    background: #f1f5f9 !important;
+    color: #1e293b;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+/* ENCABEZADO */
+
+.pv-encabezado {
+    background: linear-gradient(135deg, #142d46, #244d70) !important;
+    padding: 17px 25px !important;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.15);
+    border-bottom: 3px solid #3b82f6;
+}
+
+.pv-encabezado h2 {
+    font-size: 21px !important;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.pv-encabezado span {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px !important;
+    padding: 8px 13px !important;
+}
+
+/* BUSCADOR */
+
+.pv-buscador {
+    margin: 18px 20px !important;
+    padding: 20px 22px !important;
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 4px 15px rgba(15, 23, 42, 0.06) !important;
+    position: relative;
+}
+
+.pv-buscador label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #244d70 !important;
+}
+
+.pv-input {
+    background: #f8fafc;
+    height: 45px;
+    padding: 12px 14px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    font-size: 15px !important;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.pv-input::placeholder {
+    color: #94a3b8;
+}
+
+.pv-input:focus {
+    background: #ffffff;
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.13);
+}
+
+/* RESULTADOS DEL BUSCADOR */
+
+.pv-lista-sugerencias {
+    top: calc(100% - 5px) !important;
+    left: 20px !important;
+    right: 20px !important;
+    background: #ffffff;
+    border: 1px solid #dbe5ef !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
+    max-height: 280px !important;
+    overflow-y: auto;
+    z-index: 99;
+}
+
+.pv-producto-sugerido {
+    padding: 14px 16px !important;
+    border-bottom: 1px solid #edf1f5 !important;
+    align-items: center;
+    gap: 15px;
+    transition: background 0.2s ease;
+}
+
+.pv-producto-sugerido:hover {
+    background: #eff6ff !important;
+}
+
+.pv-producto-sugerido:last-child {
+    border-bottom: none !important;
+}
+
+/* =================================
+   PESTAÑAS DE MÚLTIPLES TICKETS
+================================= */
+
+.pv-pestanas-tickets {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    margin: 0 15px 10px;
+    padding: 5px 5px 0;
+    min-height: 43px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-bottom: 1px solid #cbd5e1;
+    scrollbar-width: thin;
+}
+
+.pv-pestana-ticket {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    min-width: 112px;
+    max-width: 165px;
+    padding: 0 7px;
+    background: #e2e8f0;
+    border: 1px solid #d2dce7;
+    border-bottom: none;
+    border-radius: 9px 9px 0 0;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.pv-pestana-ticket.activa {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 -2px 0 #3b82f6 inset;
+}
+
+.pv-ticket-seleccionar {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 5px;
+    background: transparent;
+    border: none;
+    color: #475569;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pv-pestana-ticket.activa .pv-ticket-seleccionar {
+    color: #1e3a5f;
+}
+
+.pv-ticket-seleccionar:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.pv-ticket-cerrar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 23px;
+    height: 23px;
+    flex: 0 0 23px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.pv-ticket-cerrar:hover {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.pv-ticket-cerrar:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.pv-ticket-nuevo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 37px;
+    width: 37px;
+    height: 36px;
+    margin-left: 2px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px 8px 0 0;
+    background: #f8fafc;
+    color: #244d70;
+    font-size: 23px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.pv-ticket-nuevo:hover {
+    background: #244d70;
+    border-color: #244d70;
+    color: #ffffff;
+}
+
+.pv-ticket-nuevo:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* =================================
+   TABLA DEL TICKET DE VENTA
+================================= */
+
+.punto-venta table {
+    width: 100%;
+    border-collapse: separate !important;
+    border-spacing: 0;
+    background: #ffffff;
+    color: #334155;
+}
+
+.punto-venta table thead tr {
+    background: #edf3f8 !important;
+}
+
+.punto-venta table th {
+    padding: 15px 12px !important;
+    color: #334e68;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid #dbe5ef;
+}
+
+.punto-venta table td {
+    padding: 14px 12px !important;
+    font-size: 13px;
+    border-bottom: 1px solid #edf1f5;
+    vertical-align: middle;
+}
+
+.punto-venta table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.punto-venta table tbody tr:hover {
+    background: #f4f8fc;
+}
+
+/* TEXTO DE LAS FILAS */
+
+.punto-venta table tbody td {
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 14px !important;
+    color: #334155;
+    padding: 16px 12px !important;
+}
+
+/* CÓDIGO DE BARRAS */
+
+.punto-venta table tbody td:nth-child(1) {
+    color: #64748b;
+    font-size: 13px !important;
+    font-weight: 500;
+}
+
+/* NOMBRE DEL PRODUCTO */
+
+.punto-venta table tbody td:nth-child(2) {
+    color: #1e293b;
+    font-size: 14px !important;
+    font-weight: 650;
+    letter-spacing: 0.1px;
+}
+
+/* PRECIO DE VENTA */
+
+.punto-venta table tbody td:nth-child(3) {
+    color: #475569;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* CONTROLES DE CANTIDAD */
+
+.punto-venta table td button {
+    background: #e7eef6 !important;
+    color: #244d70 !important;
+    border: 1px solid #d4e0ec !important;
+    border-radius: 6px !important;
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 16px;
+    transition: all 0.2s ease;
+}
+
+.punto-venta table td button:hover {
+    background: #244d70 !important;
+    color: white !important;
+}
+
+.punto-venta table td:nth-child(4) button {
+    width: 30px;
+    height: 30px;
+    padding: 0 !important;
+    font-size: 18px !important;
+    font-weight: 700;
+    border-radius: 8px !important;
+}
+
+.punto-venta table td input[type="number"] {
+    height: 29px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    border: 1px solid #d5dfeb !important;
+    border-radius: 6px !important;
+    outline: none;
+}
+
+.punto-venta table td:nth-child(4) input {
+    width: 45px !important;
+    height: 30px !important;
+    font-size: 14px !important;
+    font-weight: 700;
+    background: #f8fafc;
+}
+
+.punto-venta table td input[type="number"]:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+/* IMPORTE */
+
+.punto-venta table tbody td:nth-child(5) {
+    color: #15803d !important;
+    font-size: 14px !important;
+    font-weight: 750 !important;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* ENCABEZADOS */
+
+.punto-venta table thead th {
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 11px !important;
+    letter-spacing: 0.7px;
+    white-space: nowrap;
+}
+
+/* FILAS ALTERNADAS */
+
+.punto-venta table tbody tr:nth-child(even) {
+    background: #fafcff;
+}
+
+.punto-venta table tbody tr:hover {
+    background: #eff6ff !important;
+}
+
+/* =================================
+   PANEL INFERIOR DEL TICKET
+================================= */
+
+.punto-venta .panel-inferior-ticket {
+    background: #ffffff !important;
+    padding: 18px 24px !important;
+    border-top: 1px solid #e2e8f0 !important;
+    box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.04);
+}
+
+.punto-venta .panel-inferior-ticket button {
+    background: linear-gradient(135deg, #16a34a, #15803d) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 15px 32px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 10px rgba(22, 163, 74, 0.2);
+    transition: all 0.2s ease;
+}
+
+.punto-venta .panel-inferior-ticket button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(22, 163, 74, 0.3);
+}
+
+.punto-venta .panel-inferior-ticket button:active {
+    transform: scale(0.98);
+}
+
+/* =================================
+   MODAL MODERNO DE COBRO
+================================= */
+
+.pv-modal-fondo {
+    background: rgba(15, 23, 42, 0.68) !important;
+    backdrop-filter: blur(5px);
+    padding: 20px;
+    box-sizing: border-box;
+    animation: pv-aparecer 0.2s ease;
+}
+
+.pv-modal-contenido {
+    width: 100% !important;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 30px !important;
+    border-radius: 18px !important;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25) !important;
+    animation: pv-subir 0.25s ease;
+}
+
+.pv-modal-contenido h3 {
+    color: #173f5f !important;
+    font-size: 22px;
+    font-weight: 750;
+    padding-bottom: 16px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.pv-modal-contenido label {
+    color: #334155;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.pv-modal-contenido input {
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 9px !important;
+    padding: 13px !important;
+    outline: none;
+    transition: all 0.2s ease;
+}
+
+.pv-modal-contenido input:focus {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.pv-modal-contenido button {
+    transition: all 0.2s ease;
+}
+
+.pv-modal-contenido button:hover {
+    filter: brightness(0.96);
+}
+
+.pv-modal-contenido button:active {
+    transform: scale(0.98);
+}
+
+/* ANIMACIONES */
+
+@keyframes pv-aparecer {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes pv-subir {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =================================
+   ADAPTACIÓN A PANTALLAS PEQUEÑAS
+================================= */
+
+@media (max-width: 650px) {
+    .pv-encabezado {
+        padding: 14px !important;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .pv-encabezado h2 {
+        font-size: 17px !important;
+    }
+
+    .pv-buscador {
+        margin: 10px !important;
+        padding: 14px !important;
+    }
+
+    .pv-buscador > div {
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+
+    .pv-producto-sugerido {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 6px;
+    }
+
+    .pv-pestanas-tickets {
+        margin-left: 10px;
+        margin-right: 10px;
+    }
+
+    .pv-pestana-ticket {
+        min-width: 100px;
+    }
+
+    .pv-modal-contenido {
+        padding: 20px !important;
+    }
+
+    .pv-modal-contenido > div:last-child {
+        flex-wrap: wrap;
+    }
+
+    .punto-venta .panel-inferior-ticket {
+        gap: 12px;
+        padding: 12px !important;
+    }
+
+    .punto-venta .panel-inferior-ticket button {
+        padding: 12px 18px !important;
+        font-size: 14px !important;
+    }
+}

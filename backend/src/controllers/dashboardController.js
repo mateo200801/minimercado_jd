@@ -135,7 +135,7 @@ const obtenerDashboard = async (req, res, next) => {
             SELECT
                 COALESCE(
                     SUM(
-                        (dv.precio_unitario - p.costo_unitario)
+                        (dv.precio_unitario - COALESCE(dv.costo_historico, p.costo_unitario))
                         * dv.cantidad
                     ),
                     0
@@ -314,7 +314,7 @@ const obtenerDashboard = async (req, res, next) => {
         });
 
     } catch (error) {
-        console.error('Error al obtener Dashboard:', error);
+
         return next(error);
     }
 };

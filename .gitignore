@@ -7,3 +7,6 @@ dist/
 build/
 coverage/
 *.log
+.wrangler/
+backend/src/database/usuarios.json
+backend/demo-exposicion.js

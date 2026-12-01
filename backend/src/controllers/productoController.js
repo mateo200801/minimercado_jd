@@ -4,7 +4,7 @@ const db = require('../config/db');
 const STOCK_MAXIMO = 2147483647;
 
 // Validar los datos de un producto antes de guardarlo
-const validarDatosProducto = (datos) => {
+const validarDatosProducto = (datos = {}) => {
     const {
         codigo_barras,
         descripcion,
@@ -140,6 +140,23 @@ const obtenerCategorias = async (req, res, next) => {
 };
 
 // Buscar producto por código dentro del negocio
+const crearCategoria = async (req, res, next) => {
+    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.trim() : '';
+    if (!nombre || nombre.length > 100) {
+        return res.status(400).json({ success: false, message: 'Ingresa un nombre de hasta 100 caracteres.' });
+    }
+    try {
+        const [result] = await db.execute('INSERT INTO categorias (id_negocio, nombre) VALUES (?, ?)',
+            [req.usuario.id_negocio, nombre]);
+        res.status(201).json({ success: true, categoria: { id_categoria: result.insertId, nombre } });
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({ success: false, message: 'Ya existe una categoría con ese nombre.' });
+        }
+        next(error);
+    }
+};
+
 const buscarPorCodigo = async (req, res, next) => {
     try {
         const codigo = String(req.params.codigo ?? '').trim();
@@ -210,7 +227,7 @@ const crearProducto = async (req, res, next) => {
             stock_actual,
             stock_minimo,
             es_perecedero
-        } = req.body;
+        } = req.body || {};
 
         const errorValidacion = validarDatosProducto(req.body);
 
@@ -314,7 +331,7 @@ const actualizarProducto = async (req, res, next) => {
             stock_actual,
             stock_minimo,
             es_perecedero
-        } = req.body;
+        } = req.body || {};
 
         const categoria = Number(id_categoria);
         const costo = Number(costo_unitario);
@@ -340,6 +357,13 @@ const actualizarProducto = async (req, res, next) => {
             });
         }
 
+        const stockAnterior = req.body.stock_anterior;
+        if (stockAnterior !== undefined && (!Number.isInteger(stockAnterior) || stockAnterior < 0 || stockAnterior > STOCK_MAXIMO)) {
+            return res.status(400).json({ success: false, message: 'El stock anterior es inválido.' });
+        }
+        const actualizarExistencias = stockAnterior === undefined || stockAnterior !== stock;
+        const stockEsperado = actualizarExistencias ? stockAnterior ?? null : null;
+
         const query = `
             UPDATE productos
             SET codigo_barras = ?,
@@ -347,12 +371,13 @@ const actualizarProducto = async (req, res, next) => {
                 id_categoria = ?,
                 costo_unitario = ?,
                 precio_venta = ?,
-                stock_actual = ?,
+                stock_actual = IF(?, ?, stock_actual),
                 stock_minimo = ?,
                 es_perecedero = ?
             WHERE id_producto = ?
               AND id_negocio = ?
               AND activo = 1
+              AND (? IS NULL OR stock_actual = ?)
         `;
 
         const [resultado] = await db.query(query, [
@@ -361,11 +386,14 @@ const actualizarProducto = async (req, res, next) => {
             categoria,
             costo,
             precio,
+            actualizarExistencias,
             stock,
             stockMinimo,
             perecedero,
             idProducto,
-            idNegocio
+            idNegocio,
+            stockEsperado,
+            stockEsperado
         ]);
 
         if (resultado.affectedRows === 0) {
@@ -385,6 +413,9 @@ const actualizarProducto = async (req, res, next) => {
                     message: 'Producto no encontrado o desactivado.'
                 });
             }
+            if (stockEsperado !== null) {
+                return res.status(409).json({ success: false, message: 'El stock cambió. Vuelve a abrir el producto antes de ajustarlo.' });
+            }
         }
 
         res.json({
@@ -401,7 +432,7 @@ const ajustarStock = async (req, res, next) => {
     try {
         const idProducto = Number(req.params.id);
         const idNegocio = Number(req.usuario.id_negocio);
-        const { cantidad_sumar } = req.body;
+        const { cantidad_sumar } = req.body || {};
 
         const cantidad = Number(cantidad_sumar);
 
@@ -610,7 +641,7 @@ const eliminarProducto = async (req, res, next) => {
             } catch (errorRollback) {
                 console.error(
                     'Error al revertir la transacción de eliminación:',
-                    errorRollback
+                    errorRollback.code || errorRollback.name
                 );
             }
         }
@@ -626,6 +657,7 @@ const eliminarProducto = async (req, res, next) => {
 module.exports = {
     obtenerProductos,
     obtenerCategorias,
+    crearCategoria,
     buscarPorCodigo,
     crearProducto,
     actualizarProducto,

@@ -1,6 +1,7 @@
 
 const express = require('express');
 const router = express.Router();
+const rateLimit = require('../middlewares/rateLimit');
 
 // Controladores
 const {
@@ -16,6 +17,7 @@ const {
 const {
     obtenerProductos,
     obtenerCategorias,
+    crearCategoria,
     buscarPorCodigo,
     crearProducto,
     actualizarProducto,
@@ -45,8 +47,9 @@ const {
 // ==========================================
 
 // Rutas públicas
-router.post('/auth/login', login);
-router.post('/auth/registro-negocio', registrarNegocio);
+router.post('/auth/login', rateLimit(20, 15 * 60_000), login);
+router.post('/auth/registro-negocio', rateLimit(8, 60 * 60_000), registrarNegocio);
+router.get('/auth/sesion', protegerRuta, verificarNegocioActivo, (_req, res) => res.json({ success: true }));
 
 // ==========================================
 // GESTIÓN DE PERSONAL
@@ -117,6 +120,8 @@ router.get(
     obtenerCategorias
 );
 
+router.post('/categorias', protegerRuta, verificarNegocioActivo, protegerAdmin, crearCategoria);
+
 router.get(
     '/productos/codigo/:codigo',
     protegerRuta,
@@ -130,7 +135,7 @@ router.post(
     '/productos',
     protegerRuta,
     verificarNegocioActivo,
-    protegerPermiso('inventario'),
+    protegerAdmin,
     crearProducto
 );
 
@@ -139,7 +144,7 @@ router.put(
     '/productos/:id',
     protegerRuta,
     verificarNegocioActivo,
-    protegerPermiso('inventario'),
+    protegerAdmin,
     actualizarProducto
 );
 
@@ -148,7 +153,7 @@ router.put(
     '/productos/:id/stock',
     protegerRuta,
     verificarNegocioActivo,
-    protegerPermiso('inventario'),
+    protegerAdmin,
     ajustarStock
 );
 
@@ -157,7 +162,7 @@ router.delete(
     '/productos/:id',
     protegerRuta,
     verificarNegocioActivo,
-    protegerPermiso('inventario'),
+    protegerAdmin,
     eliminarProducto
 );
 

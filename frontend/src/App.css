@@ -182,3 +182,98 @@
     border-right-color: var(--border);
   }
 }
+
+
+/* =====================================
+   MINIMERCADO JD - MENU LATERAL
+===================================== */
+
+.app-principal {
+    background: #f1f5f9;
+}
+
+.menu-lateral {
+    background: linear-gradient(180deg, #102a43 0%, #173f5f 55%, #102a43 100%) !important;
+    padding: 25px 16px !important;
+    box-shadow: 5px 0 20px rgba(15, 23, 42, 0.12);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Nombre del negocio */
+
+.menu-lateral h3 {
+    font-size: 21px !important;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 10px 8px;
+    color: #ffffff;
+}
+
+/* Información del usuario */
+
+.menu-lateral p {
+    padding: 15px 8px !important;
+    margin-bottom: 25px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15) !important;
+    line-height: 1.8;
+    color: #dbeafe !important;
+}
+
+.menu-lateral p span {
+    background: rgba(56, 189, 248, 0.18) !important;
+    color: #7dd3fc;
+    padding: 4px 9px !important;
+    border-radius: 6px !important;
+}
+
+/* Botones del menú */
+
+.menu-lateral button {
+    transition: all 0.2s ease;
+    font-size: 14px !important;
+}
+
+.menu-lateral button:hover {
+    background: rgba(59, 130, 246, 0.22) !important;
+    transform: translateX(3px);
+}
+
+/* Cerrar sesión */
+
+.menu-lateral > div:last-child button {
+    background: rgba(239, 68, 68, 0.16) !important;
+    border: 1px solid rgba(248, 113, 113, 0.45) !important;
+    border-radius: 9px !important;
+    padding: 12px !important;
+    transition: all 0.2s ease;
+}
+
+.menu-lateral > div:last-child button:hover {
+    background: #dc2626 !important;
+    transform: translateY(-2px);
+}
+
+/* Área de trabajo */
+
+.area-trabajo {
+    background: #f1f5f9 !important;
+}
+
+/* Pantallas pequeñas */
+
+@media (max-width: 750px) {
+    .menu-lateral {
+        width: 210px !important;
+        min-width: 210px !important;
+        padding: 15px 10px !important;
+    }
+}
+/* Ocultar completamente el menú lateral */
+
+.menu-lateral.cerrado {
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}

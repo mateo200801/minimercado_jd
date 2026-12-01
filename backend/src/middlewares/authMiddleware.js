@@ -1,5 +1,5 @@
 
-const jwt = require('jsonwebtoken');
+const { verifySession } = require('../config/security');
 const db = require('../config/db');
 
 const modulosDisponibles = [
@@ -12,40 +12,8 @@ const modulosDisponibles = [
 
 // 1. Verificar que el usuario tenga un token válido.
 const protegerRuta = (req, res, next) => {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        const error = new Error('No autorizado. Debes iniciar sesión.');
-        error.statusCode = 401;
-        return next(error);
-    }
-
-    const token = authHeader.slice(7).trim();
-
-    if (!token) {
-        const error = new Error('Token de autenticación inválido.');
-        error.statusCode = 401;
-        return next(error);
-    }
-
-    if (
-        !process.env.JWT_SECRET ||
-        process.env.JWT_SECRET.length < 32
-    ) {
-        const error = new Error(
-            'Error de configuración del servidor. No se puede validar la sesión.'
-        );
-        error.statusCode = 500;
-        return next(error);
-    }
-
     try {
-        const decodificado = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
-
-        req.usuario = decodificado;
+        req.usuario = verifySession('negocio', req);
         next();
 
     } catch (error) {
@@ -82,6 +50,8 @@ const verificarNegocioActivo = async (req, res, next) => {
                 u.id_rol,
                 u.id_negocio,
                 u.activo,
+                u.version_sesion AS version_usuario,
+                n.version_sesion AS version_negocio,
                 n.nombre AS nombre_negocio,
                 n.estado AS estado_negocio
             FROM usuarios u
@@ -106,7 +76,7 @@ const verificarNegocioActivo = async (req, res, next) => {
             const error = new Error(
                 'Tu cuenta está desactivada. Comunícate con el administrador de tu negocio.'
             );
-            error.statusCode = 403;
+            error.statusCode = 401;
             return next(error);
         }
 
@@ -116,8 +86,13 @@ const verificarNegocioActivo = async (req, res, next) => {
                     ? 'El acceso a este negocio está suspendido.'
                     : 'Este negocio todavía está pendiente de autorización.'
             );
-            error.statusCode = 403;
+            error.statusCode = 401;
             return next(error);
+        }
+
+        if (req.usuario.version_usuario !== usuarioActual.version_usuario ||
+            req.usuario.version_negocio !== usuarioActual.version_negocio) {
+            return next(Object.assign(new Error('La sesión fue revocada. Inicia sesión de nuevo.'), { statusCode: 401 }));
         }
 
         req.usuario = {
