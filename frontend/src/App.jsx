@@ -6,6 +6,7 @@ import './responsive.css';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
+import RecuperarVendedor from './pages/RecuperarVendedor';
 import PuntoDeVenta from './pages/PuntoDeVenta';
 import Inventario from './pages/Inventario';
 import HistorialVentas from './pages/HistorialVentas';
@@ -273,10 +274,13 @@ export default function App() {
           <Register
             onVolverLogin={() => setVistaAcceso('login')}
           />
+        ) : vistaAcceso === 'recuperacion' ? (
+          <RecuperarVendedor onVolverLogin={() => setVistaAcceso('login')} />
         ) : (
           <Login
             onLogin={iniciarSesion}
             onIrRegistro={() => setVistaAcceso('registro')}
+            onRecuperar={() => setVistaAcceso('recuperacion')}
           />
         )}
 

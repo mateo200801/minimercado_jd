@@ -12,4 +12,6 @@ Si se interrumpe la conexión durante un cobro, vuelve al mismo ticket y repite 
 
 Para abrir Minimercado JD como una ventana independiente, usa la opción de instalación del sitio de Edge o Chrome cuando esté disponible. El sistema requiere acceso a la API para registrar operaciones.
 
+Si un vendedor olvidó su contraseña, en **Gestión de Personal** selecciona **Generar código** en su fila. Entrégale el código en privado junto con el identificador del negocio y su usuario. El vendedor abre **Olvidé mi contraseña** en el acceso de negocios y elige una nueva. El código vence en 15 minutos y se invalida tras cambiar la contraseña. Generarlo no cambia la contraseña actual.
+
 Si el sistema indica que el negocio está pendiente o suspendido, contacta al administrador de la plataforma.

@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('../middlewares/rateLimit');
+const { emitirCodigo, recuperarContrasena } = require('../controllers/recuperacionController');
 
 // Controladores
 const {
@@ -48,6 +49,7 @@ const {
 
 // Rutas públicas
 router.post('/auth/login', rateLimit(20, 15 * 60_000), login);
+router.post('/auth/recuperar-vendedor', rateLimit(10, 15 * 60_000), recuperarContrasena);
 router.post('/auth/registro-negocio', rateLimit(8, 60 * 60_000), registrarNegocio);
 router.get('/auth/sesion', protegerRuta, verificarNegocioActivo, (_req, res) => res.json({ success: true }));
 
@@ -63,6 +65,8 @@ router.get(
     protegerAdmin,
     obtenerUsuarios
 );
+
+router.post('/usuarios/:id/recuperacion', protegerRuta, verificarNegocioActivo, protegerAdmin, rateLimit(20, 15 * 60_000), emitirCodigo);
 
 router.post(
     '/usuarios',

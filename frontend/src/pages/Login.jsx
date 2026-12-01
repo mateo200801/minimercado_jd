@@ -3,7 +3,7 @@ import Acceso, { CampoContrasena } from '../components/Acceso';
 import API_URL from '../config/api';
 import { prepararSesionNegocio } from '../utils/sesionAcceso';
 
-export default function Login({ onLogin, onIrRegistro }) {
+export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
     const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
 
@@ -63,6 +63,7 @@ export default function Login({ onLogin, onIrRegistro }) {
                     placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={50} required />
             </div>
             <CampoContrasena id="password" />
+            <button type="button" className="jd-access-link" disabled={cargando} onClick={onRecuperar}>Olvidé mi contraseña</button>
         </Acceso>
     );
 }

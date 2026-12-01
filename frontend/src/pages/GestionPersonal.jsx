@@ -32,6 +32,8 @@ export default function GestionPersonal() {
     const [editandoId, setEditandoId] = useState(null);
     const [loading, setLoading] = useState(false);
     const [accionUsuarioId, setAccionUsuarioId] = useState(null);
+    const [recuperacion, setRecuperacion] = useState(null);
+    const [copiado, setCopiado] = useState(false);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
     const [mensaje, setMensaje] = useState('');
     const [tipoNotificacion, setTipoNotificacion] = useState('exito');
@@ -334,6 +336,24 @@ export default function GestionPersonal() {
     // INTERFAZ
     // ==========================================
 
+    async function generarCodigo(usuario) {
+        if (accionUsuarioId !== null) return;
+        setAccionUsuarioId(usuario.id_usuario);
+        try {
+            const response = await apiFetch(API_URL + '/api/usuarios/' + usuario.id_usuario + '/recuperacion', {
+                method: 'POST', headers: { Authorization: 'Bearer ' + token }
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.codigo) throw new Error(data.message || 'No se pudo generar el código.');
+            setCopiado(false);
+            setRecuperacion(data);
+        } catch (err) {
+            mostrarNotificacion(err.message, 'error');
+        } finally {
+            setAccionUsuarioId(null);
+        }
+    }
+
     return (
         <div className="gestion-personal" style={{
             padding: '30px',
@@ -348,6 +368,26 @@ export default function GestionPersonal() {
                 tipo={tipoNotificacion}
                 onCerrar={cerrarNotificacion}
             />
+
+            {recuperacion && <dialog className="jd-recovery-dialog" aria-labelledby="jd-recovery-title"
+                ref={node => { if (node && !node.open) node.showModal(); }} onClose={() => setRecuperacion(null)}>
+                <h2 id="jd-recovery-title">Código de recuperación</h2>
+                <p>Entrégaselo en privado a <strong>{recuperacion.usuario}</strong> del negocio <strong>{recuperacion.slug}</strong>.
+                    Vence en {recuperacion.minutos} minutos y solo se puede usar una vez.</p>
+                <label htmlFor="jd-codigo-vendedor">Código temporal</label>
+                <textarea id="jd-codigo-vendedor" rows={3} readOnly value={recuperacion.codigo} onFocus={event => event.target.select()} />
+                <div className="jd-recovery-actions">
+                    <button type="button" onClick={async () => {
+                        try {
+                            await navigator.clipboard.writeText(recuperacion.codigo);
+                            setCopiado(true);
+                        } catch {
+                            document.getElementById('jd-codigo-vendedor')?.focus();
+                        }
+                    }}>{copiado ? 'Copiado' : 'Copiar código'}</button>
+                    <button type="button" onClick={() => setRecuperacion(null)}>Cerrar</button>
+                </div>
+            </dialog>}
 
             {/* MODAL DE DESACTIVACIÓN */}
             {mostrarModalDespedir && usuarioDespedir && (
@@ -578,6 +618,7 @@ export default function GestionPersonal() {
                                         <div style={{
                                             display: 'flex',
                                             gap: '8px',
+                                            flexWrap: 'wrap',
                                             justifyContent: 'center',
                                             alignItems: 'center'
                                         }}>
@@ -597,6 +638,11 @@ export default function GestionPersonal() {
                                                 >
                                                     ✏️ Modificar
                                                 </button>
+                                            )}
+
+                                            {Number(u.id_rol) === 2 && estaActivo && (
+                                                <button type="button" className="jd-recovery-trigger" disabled={accionUsuarioId !== null}
+                                                    onClick={() => generarCodigo(u)}>Generar código</button>
                                             )}
 
                                             {!esAdmin && estaActivo && (

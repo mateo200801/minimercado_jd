@@ -22,11 +22,15 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
     );
 }
 
-export default function Acceso({ plataforma = false, registro = false, success, error, busy, onSubmit, children, footer }) {
+export default function Acceso({ plataforma = false, registro = false, recuperacion = false, success, error, busy, onSubmit, children, footer }) {
     const formRef = useRef(null);
+    const login = !registro && !recuperacion;
+    const titulo = recuperacion ? 'Recuperar contraseña de vendedor'
+        : plataforma ? 'Administración de plataforma' : registro ? 'Registra tu negocio' : 'Inicia sesión en tu negocio';
+    const accion = recuperacion ? 'Actualizar contraseña' : registro ? 'Registrar negocio' : 'Iniciar sesión';
 
     useEffect(() => {
-        if (registro) return;
+        if (!login) return;
 
         const limpiar = () => {
             for (const input of formRef.current?.querySelectorAll('input') || []) {
@@ -39,7 +43,7 @@ export default function Acceso({ plataforma = false, registro = false, success, 
         limpiar();
         window.addEventListener('pageshow', alRestaurarPagina);
         return () => window.removeEventListener('pageshow', alRestaurarPagina);
-    }, [registro]);
+    }, [login]);
 
     function permitirEscritura(event) {
         const input = event.target;
@@ -68,18 +72,19 @@ export default function Acceso({ plataforma = false, registro = false, success, 
                 <div className="jd-access-card">
                     {plataforma && <a className="jd-access-back" href="/"><span aria-hidden="true">←</span> Acceso de negocios</a>}
                     <header className="jd-access-heading">
-                        <h1>{plataforma ? 'Administración de plataforma' : registro ? 'Registra tu negocio' : 'Inicia sesión en tu negocio'}</h1>
-                        <p>{plataforma ? 'Ingresa con tu cuenta de superadministrador.' : registro
+                        <h1>{titulo}</h1>
+                        <p>{recuperacion ? 'Pide un código temporal al administrador de tu negocio. Tu contraseña solo cambia al confirmar aquí.'
+                            : plataforma ? 'Ingresa con tu cuenta de superadministrador.' : registro
                             ? 'Crea la cuenta de propietario para solicitar la activación.' : 'Ingresa el identificador de tu negocio y tus credenciales.'}</p>
                     </header>
                     {success || <form ref={formRef} className="jd-access-form" onSubmit={onSubmit} aria-busy={busy}
-                        autoComplete={registro ? undefined : 'on'}
-                        onPointerDown={registro ? undefined : permitirEscritura}
-                        onFocus={registro ? undefined : permitirEscritura}>
+                        autoComplete={login ? 'on' : undefined}
+                        onPointerDown={login ? permitirEscritura : undefined}
+                        onFocus={login ? permitirEscritura : undefined}>
                         {error && <p className="jd-access-error" role="alert">{error}</p>}
                         {children}
                         <button className="jd-access-submit" type="submit" disabled={busy}>
-                            <span>{registro ? (busy ? 'Registrando…' : 'Registrar negocio') : (busy ? 'Ingresando…' : 'Iniciar sesión')}</span>
+                            <span>{busy ? (login ? 'Ingresando…' : 'Guardando…') : accion}</span>
                             {!busy && <span aria-hidden="true">→</span>}
                         </button>
                     </form>}

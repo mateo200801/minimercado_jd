@@ -17,21 +17,25 @@ function validateSecrets() {
     }
 }
 
-function signSession(scope, claims) {
+function signSession(scope, claims, expiresIn = scope === 'plataforma' ? '30m' : '8h') {
     return jwt.sign(claims, secret(scope), {
         algorithm: 'HS256', issuer, audience: scope,
-        expiresIn: scope === 'plataforma' ? '30m' : '8h'
+        expiresIn
     });
 }
 
 function verifySession(scope, req) {
     const match = /^Bearer ([^\s]+)$/.exec(req.get('Authorization') || '');
     if (!match) throw new Error('Se requiere autenticación.');
-    return jwt.verify(match[1], secret(scope), { algorithms: ['HS256'], issuer, audience: scope });
+    return verifyToken(scope, match[1]);
+}
+
+function verifyToken(scope, token) {
+    return jwt.verify(token, secret(scope), { algorithms: ['HS256'], issuer, audience: scope });
 }
 
 function validPassword(password) {
     return typeof password === 'string' && password.length >= 12 && Buffer.byteLength(password) <= 72;
 }
 
-module.exports = { signSession, verifySession, validateSecrets, validPassword };
+module.exports = { signSession, verifySession, verifyToken, validateSecrets, validPassword };

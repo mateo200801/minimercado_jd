@@ -151,4 +151,36 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     const paid = (await call('/ventas', 200, { token: restored })).ventas.find(v => v.numero_factura === cash.numero_factura);
     assert.equal(Number(paid.cambio), 1000);
     assert.equal(await stock(restored), 3);
+
+    const vendedor = (await call('/auth/login', 200, access(a, cashier))).token;
+    const rutaCodigo = '/usuarios/' + cashierId + '/recuperacion';
+    await call(rutaCodigo, 401, { method: 'POST' });
+    await call(rutaCodigo, 401, { token: platform, method: 'POST' });
+    await call(rutaCodigo, 403, { token: vendedor, method: 'POST' });
+    await call(rutaCodigo, 404, { token: tokenB, method: 'POST' });
+    const { codigo, minutos } = await call(rutaCodigo, 200, { token: restored, method: 'POST' });
+    assert.equal(minutos, 15);
+    await call('/auth/login', 200, access(a, cashier));
+
+    const rutaRecuperacion = '/auth/recuperar-vendedor';
+    const nueva = randomUUID();
+    const body = { slug: a.slug, usuario: cashier, codigo, contrasena: nueva };
+    await call(rutaRecuperacion, 400, { body: { ...body, slug: b.slug } });
+    await call(rutaRecuperacion, 400, { body: { ...body, codigo: vendedor } });
+    const { exp, iat, iss, aud, ...claims } = require('jsonwebtoken').decode(codigo);
+    assert.equal(exp - iat, 15 * 60);
+    assert.equal(iss, 'minimercado-jd');
+    assert.equal(aud, 'recuperacion-cajero');
+    const vencido = require('../src/config/security').signSession(aud, claims, '-1s');
+    await call(rutaRecuperacion, 400, { body: { ...body, codigo: vencido } });
+    await call('/productos', 401, { token: codigo });
+    const enviar = () => fetch(url + rutaRecuperacion, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const recuperaciones = await Promise.all([enviar(), enviar()]);
+    assert.deepEqual(recuperaciones.map(res => res.status).sort(), [200, 400]);
+    await call(rutaRecuperacion, 400, { body });
+    await call('/auth/sesion', 401, { token: vendedor });
+    await call('/auth/login', 401, access(a, cashier));
+    await call('/auth/login', 200, { body: { slug: a.slug, usuario: cashier, contrasena: nueva } });
 });
