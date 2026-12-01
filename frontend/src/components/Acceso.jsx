@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { limpiarAlmacenamientoDeAcceso } from '../utils/sesionAcceso';
 import './Acceso.css';
 
 export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nuevo = false }) {
@@ -9,8 +10,9 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
         <div className="jd-access-field">
             <label htmlFor={id}>{label}</label>
             <div className="jd-access-password">
-                <input id={id} name={id} type={visible ? 'text' : 'password'} value={value}
-                    onChange={onChange} autoComplete={nuevo ? 'new-password' : 'current-password'} autoCapitalize="none"
+                <input id={id} name={nuevo ? id : `jd-access-${id}`} type={visible ? 'text' : 'password'} value={value}
+                    readOnly={!nuevo} placeholder={nuevo ? undefined : 'Escribe tu contraseña'}
+                    onChange={onChange} autoComplete="new-password" autoCapitalize="none"
                     spellCheck={false} minLength={nuevo ? 12 : undefined} maxLength={nuevo ? 72 : undefined} required />
                 <button type="button" aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${nombreControl}`} onClick={() => setVisible(current => !current)}>
                     {visible ? 'Ocultar' : 'Mostrar'}
@@ -20,7 +22,34 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
     );
 }
 
-export default function Acceso({ plataforma = false, registro = false, success, error, busy, onSubmit, children, footer }) {
+export default function Acceso({ plataforma = false, registro = false, success, error, busy, onSubmit, onReset, children, footer }) {
+    const formRef = useRef(null);
+
+    useEffect(() => {
+        if (registro) return;
+
+        const limpiar = () => {
+            for (const input of formRef.current?.querySelectorAll('input') || []) {
+                input.value = '';
+                input.readOnly = input !== document.activeElement;
+            }
+            limpiarAlmacenamientoDeAcceso();
+            onReset();
+        };
+        const alRestaurarPagina = event => { if (event.persisted) limpiar(); };
+        limpiar();
+        window.addEventListener('pageshow', alRestaurarPagina);
+        return () => window.removeEventListener('pageshow', alRestaurarPagina);
+    }, [registro, onReset]);
+
+    function permitirEscritura(event) {
+        if (event.target instanceof HTMLInputElement) event.target.removeAttribute('readonly');
+    }
+
+    function protegerCampo(event) {
+        if (event.target instanceof HTMLInputElement) event.target.readOnly = true;
+    }
+
     return (
         <main className="jd-access">
             <aside className="jd-access-intro">
@@ -41,7 +70,11 @@ export default function Acceso({ plataforma = false, registro = false, success, 
                         <p>{plataforma ? 'Ingresa con tu cuenta de superadministrador.' : registro
                             ? 'Crea la cuenta de propietario para solicitar la activación.' : 'Ingresa el identificador de tu negocio y tus credenciales.'}</p>
                     </header>
-                    {success || <form className="jd-access-form" onSubmit={onSubmit} aria-busy={busy}>
+                    {success || <form ref={formRef} className="jd-access-form" onSubmit={onSubmit} aria-busy={busy}
+                        autoComplete={registro ? undefined : 'off'}
+                        onPointerDown={registro ? undefined : permitirEscritura}
+                        onFocus={registro ? undefined : permitirEscritura}
+                        onBlur={registro ? undefined : protegerCampo}>
                         {error && <p className="jd-access-error" role="alert">{error}</p>}
                         {children}
                         <button className="jd-access-submit" type="submit" disabled={busy}>
