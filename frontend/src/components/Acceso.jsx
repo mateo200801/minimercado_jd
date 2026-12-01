@@ -13,11 +13,12 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
                 <input id={id} name={nuevo ? id : 'password'} type={visible ? 'text' : 'password'} value={value}
                     readOnly={!nuevo} placeholder={nuevo ? undefined : 'Escribe tu contraseña'}
                     onChange={onChange} autoComplete={nuevo ? 'new-password' : 'current-password'} autoCapitalize="none"
-                    spellCheck={false} minLength={nuevo ? 12 : undefined} maxLength={nuevo ? 72 : undefined} required />
+                    spellCheck={false} minLength={nuevo ? 6 : undefined} maxLength={nuevo ? 72 : undefined} required />
                 <button type="button" aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${nombreControl}`} onClick={() => setVisible(current => !current)}>
                     {visible ? 'Ocultar' : 'Mostrar'}
                 </button>
             </div>
+            {nuevo && label !== 'Confirmar contraseña' && <small>Mínimo 6 caracteres.</small>}
         </div>
     );
 }

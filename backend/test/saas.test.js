@@ -21,7 +21,8 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     });
     const url = `http://127.0.0.1:${server.address().port}/api`;
     const suffix = randomBytes(6).toString('hex');
-    const password = randomBytes(18).toString('hex');
+    const password = randomBytes(3).toString('hex');
+    const globalPassword = randomBytes(18).toString('hex');
     const globalUser = 'global_' + suffix;
 
     async function call(path, status, { token, body, headers = {}, method = body ? 'POST' : 'GET' } = {}) {
@@ -38,13 +39,13 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
 
     const bootstrap = spawn(process.execPath, [join(__dirname, '../scripts/crear-superadministrador.js'), globalUser],
         { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    bootstrap.stdin.end(password);
+    bootstrap.stdin.end(globalPassword);
     const [bootstrapCode] = await once(bootstrap, 'close');
     assert.equal(bootstrapCode, 0, 'El comando de inicialización debe crear la cuenta global');
     await call('/health', 200);
     await call('/health', 403, { headers: { Origin: 'https://origen-de-prueba.invalid' } });
     await call('/productos', 401);
-    const platform = (await call('/plataforma/login', 200, { body: { usuario: globalUser, contrasena: password } })).token;
+    const platform = (await call('/plataforma/login', 200, { body: { usuario: globalUser, contrasena: globalPassword } })).token;
     await call('/productos', 401, { token: platform });
 
     const owner = 'dueno_' + suffix;
@@ -53,6 +54,9 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
             body: { nombreNegocio: name + suffix, nombrePropietario: 'Propietario de prueba', usuario: owner, contrasena: password }
         })).negocio;
     }
+    await call('/auth/registro-negocio', 400, {
+        body: { nombreNegocio: 'Clave corta ' + suffix, nombrePropietario: 'Propietario de prueba', usuario: owner, contrasena: '1234' }
+    });
     const a = await register('Negocio A ');
     const b = await register('Negocio B ');
     const access = (business, usuario = owner) => ({ body: { slug: business.slug, usuario, contrasena: password } });
@@ -86,6 +90,7 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
 
     const cashier = 'cajero_' + suffix;
     const cashierDetails = { nombre: 'Cajero de prueba', usuario: cashier, contrasena: password, permisos: ['pos', 'dashboard'], id_rol: 1 };
+    await call('/usuarios', 400, { token: tokenA, body: { ...cashierDetails, contrasena: '1234' } });
     const cashierId = (await call('/usuarios', 201, { token: tokenA, body: cashierDetails })).id;
     const cashierToken = (await call('/auth/login', 200, access(a, cashier))).token;
     await call('/categorias', 403, { token: cashierToken });
@@ -163,8 +168,9 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call('/auth/login', 200, access(a, cashier));
 
     const rutaRecuperacion = '/auth/recuperar-vendedor';
-    const nueva = randomUUID();
+    const nueva = 'N' + randomBytes(3).toString('hex').slice(0, 5);
     const body = { slug: a.slug, usuario: cashier, codigo, contrasena: nueva };
+    await call(rutaRecuperacion, 400, { body: { ...body, contrasena: '1234' } });
     await call(rutaRecuperacion, 400, { body: { ...body, slug: b.slug } });
     await call(rutaRecuperacion, 400, { body: { ...body, codigo: vendedor } });
     const { exp, iat, iss, aud, ...claims } = require('jsonwebtoken').decode(codigo);

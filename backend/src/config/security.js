@@ -34,8 +34,13 @@ function verifyToken(scope, token) {
     return jwt.verify(token, secret(scope), { algorithms: ['HS256'], issuer, audience: scope });
 }
 
-function validPassword(password) {
-    return typeof password === 'string' && password.length >= 12 && Buffer.byteLength(password) <= 72;
+function validPassword(password, minLength = 12) {
+    return typeof password === 'string' && password.length >= minLength && Buffer.byteLength(password) <= 72;
 }
 
-module.exports = { signSession, verifySession, verifyToken, validateSecrets, validPassword };
+const MIN_CONTRASENA_NEGOCIO = 6;
+const MENSAJE_CONTRASENA_NEGOCIO = `Usa al menos ${MIN_CONTRASENA_NEGOCIO} caracteres y como máximo 72 bytes.`;
+const validBusinessPassword = password => validPassword(password, MIN_CONTRASENA_NEGOCIO);
+
+module.exports = { signSession, verifySession, verifyToken, validateSecrets, validPassword,
+    validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO };

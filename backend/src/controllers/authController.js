@@ -1,7 +1,7 @@
 
 const db = require('../config/db');
 const { randomBytes } = require('node:crypto');
-const { signSession, validPassword } = require('../config/security');
+const { signSession, validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO } = require('../config/security');
 const bcrypt = require('bcryptjs');
 
 const modulosDisponibles = [
@@ -155,10 +155,10 @@ const registrarNegocio = async (req, res, next) => {
             });
         }
 
-        if (!validPassword(password)) {
+        if (!validBusinessPassword(password)) {
             return res.status(400).json({
                 success: false,
-                message: 'La contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
+                message: MENSAJE_CONTRASENA_NEGOCIO
             });
         }
 
@@ -446,10 +446,10 @@ const crearUsuario = async (req, res, next) => {
             });
         }
 
-        if (!validPassword(password)) {
+        if (!validBusinessPassword(password)) {
             return res.status(400).json({
                 success: false,
-                message: 'La contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
+                message: MENSAJE_CONTRASENA_NEGOCIO
             });
         }
 
@@ -771,13 +771,13 @@ const actualizarUsuario = async (req, res, next) => {
             String(contrasena).trim() !== ''
         ) {
             if (
-                !validPassword(contrasena)
+                !validBusinessPassword(contrasena)
             ) {
                 await conexion.rollback();
 
                 return res.status(400).json({
                     success: false,
-                    message: 'La nueva contraseña debe tener al menos 12 caracteres y como máximo 72 bytes.'
+                    message: MENSAJE_CONTRASENA_NEGOCIO
                 });
             }
 

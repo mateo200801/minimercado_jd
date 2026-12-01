@@ -1,6 +1,6 @@
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { signSession, verifyToken, validPassword } = require('../config/security');
+const { signSession, verifyToken, validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO } = require('../config/security');
 
 const alcance = 'recuperacion-cajero';
 const invalido = res => res.status(400).json({
@@ -37,8 +37,8 @@ async function recuperarContrasena(req, res) {
         typeof codigo !== 'string' || !codigo.trim() || codigo.length > 2048) {
         return invalido(res);
     }
-    if (!validPassword(contrasena)) {
-        return res.status(400).json({ success: false, message: 'Usa al menos 12 caracteres y como máximo 72 bytes.' });
+    if (!validBusinessPassword(contrasena)) {
+        return res.status(400).json({ success: false, message: MENSAJE_CONTRASENA_NEGOCIO });
     }
 
     let datos;

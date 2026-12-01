@@ -851,6 +851,8 @@ export default function GestionPersonal() {
                                     ...form,
                                     contrasena: e.target.value
                                 })}
+                                minLength={6} maxLength={72}
+                                placeholder="Mínimo 6 caracteres"
                                 required={!editandoId}
                                 style={inputStyle}
                             />
