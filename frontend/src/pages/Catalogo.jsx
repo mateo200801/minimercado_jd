@@ -1,21 +1,10 @@
-// src/pages/Catalogo.jsx
-import { useState, useEffect } from 'react';
-import axios from 'axios';
+const productos = [
+  { id: 1, nombre: 'Manzanas (1kg)', precio: 4500 },
+  { id: 2, nombre: 'Pan de Molde', precio: 6000 },
+  { id: 3, nombre: 'Leche Deslactosada', precio: 4200 }
+];
 
 export default function Catalogo() {
-  const [productos, setProductos] = useState([]);
-
-  useEffect(() => {
-    // Datos simulados mientras creamos el endpoint real en el backend
-    setProductos([
-      { id: 1, nombre: 'Manzanas (1kg)', precio: 4500 },
-      { id: 2, nombre: 'Pan de Molde', precio: 6000 },
-      { id: 3, nombre: 'Leche Deslactosada', precio: 4200 }
-    ]);
-    
-    // Más adelante usaremos esta línea para traerlos de tu base de datos:
-    // axios.get('http://localhost:4000/api/productos').then(res => setProductos(res.data));
-  }, []);
 
   return (
     <div style={{ padding: '20px', fontFamily: 'system-ui' }}>

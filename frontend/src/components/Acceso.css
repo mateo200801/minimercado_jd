@@ -1,0 +1,101 @@
+.jd-access {
+    --jd-ink: #102542;
+    --jd-muted: #4a6079;
+    --jd-accent: #1456cb;
+    display: grid;
+    grid-template-columns: minmax(21rem, .94fr) minmax(0, 1.06fr);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    color: var(--jd-ink);
+    background: #f5f8fc;
+}
+.jd-access-intro {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4rem;
+    padding: clamp(2rem, 5vw, 5.25rem);
+    color: #f5faff;
+    background: radial-gradient(ellipse at 75% 54%, #174c74 0, transparent 64%), linear-gradient(145deg, #101e38, #0c2c46);
+}
+.jd-access-brand { display: flex; align-items: center; gap: .8rem; font-weight: 750; letter-spacing: -.02em; font-size: 1.12rem; }
+.jd-access-mark {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    flex: 0 0 auto;
+    border: 1px solid #a2edf0;
+    border-radius: .75rem;
+    color: #123650;
+    background: #a8ece7;
+    font-weight: 800;
+}
+.jd-access-intro-copy { max-width: 29rem; text-wrap: pretty; }
+.jd-access-intro-copy p { margin-bottom: .85rem; font-size: clamp(2.2rem, 4.2vw, 4.35rem); font-weight: 750; line-height: 1.02; letter-spacing: -.05em; }
+.jd-access-intro-copy > span { font-size: clamp(.95rem, 1.5vw, 1.12rem); line-height: 1.6; color: #d1e3f3; }
+.jd-access-visual { position: absolute; z-index: -1; inset: 20% -20% 10% 6%; pointer-events: none; }
+.jd-access-visual i { position: absolute; width: 76%; aspect-ratio: 1.65; border: 1px solid rgb(174 232 244 / 28%); border-radius: 50%; transform: rotate(-37deg); }
+.jd-access-visual i:nth-child(1) { top: 6%; left: 22%; }
+.jd-access-visual i:nth-child(2) { top: 16%; left: 24%; }
+.jd-access-visual i:nth-child(3) { top: 26%; left: 26%; }
+.jd-access-main { display: grid; place-items: center; min-width: 0; padding: clamp(1.4rem, 5vw, 4.5rem); }
+.jd-access-card {
+    width: min(100%, 31rem);
+    padding: clamp(1.5rem, 4vw, 3.1rem);
+    border: 1px solid #dce5ef;
+    border-radius: 1.5rem;
+    background: #fff;
+    box-shadow: 0 24px 65px rgb(16 37 66 / 8%);
+}
+.jd-access-back { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin: -.5rem 0 1rem; }
+.jd-access-heading { margin-bottom: 1.55rem; }
+.jd-access-heading h1 { font-size: clamp(1.8rem, 3.25vw, 2.65rem); letter-spacing: -.055em; line-height: 1.07; text-wrap: balance; }
+.jd-access-heading p { margin-top: .7rem; font-size: .96rem; line-height: 1.55; color: var(--jd-muted); }
+.jd-access-form { display: grid; gap: 1rem; }
+.jd-access-field { display: grid; gap: .42rem; min-width: 0; }
+.jd-access-field label { color: var(--jd-ink); font-size: .88rem; font-weight: 700; }
+.jd-access-field input {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    padding: .72rem .88rem;
+    border: 1px solid #aebdd0;
+    border-radius: .75rem;
+    background: #fbfcff;
+    color: var(--jd-ink);
+    font: inherit;
+    font-size: 1rem;
+}
+.jd-access-field input::placeholder { color: #576d86; }
+.jd-access-password { position: relative; }
+.jd-access-password input { padding-inline-end: 5.5rem; }
+.jd-access-password button { position: absolute; inset: 4px 4px 4px auto; min-width: 4.75rem; border: 0; border-radius: .55rem; background: #eaf1fb; color: #184070; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.jd-access-submit { min-height: 52px; display: flex; justify-content: center; align-items: center; gap: .72rem; border: 0; border-radius: .75rem; background: #1557cb; color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
+.jd-access-submit:hover { background: #104aa9; }
+.jd-access-submit:disabled { opacity: .72; cursor: wait; }
+.jd-access-error { padding: .8rem; border: 1px solid #ffc7be; border-radius: .68rem; background: #fff1ef; color: #92291f; line-height: 1.4; font-size: .88rem; }
+.jd-access a, .jd-access-link { color: var(--jd-accent); font-weight: 700; text-underline-offset: .22em; }
+.jd-access-link { min-height: 44px; background: transparent; border: 0; cursor: pointer; font: inherit; font-weight: 750; text-align: left; text-decoration: underline; }
+.jd-access-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .75rem; margin-top: 1.35rem; padding-top: .65rem; border-top: 1px solid #dce5ef; font-size: .88rem; }
+.jd-access-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+.jd-access-confirmacion { display: grid; gap: .7rem; padding: 1rem; border-radius: .75rem; color: #214339; background: #e9f7f1; overflow-wrap: anywhere; }
+.jd-access-confirmacion h2 { font-size: 1.13rem; }
+.jd-access-confirmacion dt { margin-top: .65rem; font-size: .8rem; }
+.jd-access-confirmacion dd { font-weight: 750; }
+.jd-access :is(a, button, input):focus-visible { outline: 3px solid #487ce1; outline-offset: 2px; }
+@media (max-width: 760px) {
+    .jd-access { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .jd-access-intro { padding: 1.05rem max(1.1rem, env(safe-area-inset-left)); }
+    .jd-access-visual, .jd-access-intro-copy { display: none; }
+    .jd-access-main { padding: 1rem; align-items: start; }
+    .jd-access-card { border-radius: 1.1rem; }
+}
+@media (min-width: 761px) and (max-height: 680px) {
+    .jd-access-intro { gap: 3rem; }
+    .jd-access-main { padding-block: 1.4rem; }
+}

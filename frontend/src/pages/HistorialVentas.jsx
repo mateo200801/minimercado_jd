@@ -183,6 +183,7 @@ export default function HistorialVentas() {
   };
 
   const sesion = obtenerSesion();
+  const token = sesion?.token || '';
 
   const esAdmin =
     Number(sesion?.usuario?.id_rol) === 1 ||
@@ -215,7 +216,7 @@ export default function HistorialVentas() {
 
       const res = await apiFetch(url, {
     headers: {
-        Authorization: `Bearer ${sesion?.token || ''}`
+        Authorization: `Bearer ${token}`
     }
 });
       const data = await res.json();
@@ -242,7 +243,7 @@ export default function HistorialVentas() {
     } finally {
       setCargando(false);
     }
-  }, [fechaFiltro, mostrarMensaje]);
+  }, [fechaFiltro, mostrarMensaje, token]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -291,7 +292,7 @@ export default function HistorialVentas() {
         {
           method: 'DELETE',
           headers: {
-            Authorization: `Bearer ${sesion?.token || ''}`
+            Authorization: `Bearer ${token}`
           }
         }
       );
@@ -360,7 +361,7 @@ export default function HistorialVentas() {
         <meta charset="UTF-8" />
         <title>Ticket #${escaparHtml(ventaSeleccionada.idVenta)}</title>
         <style>
-          body { font-family: 'Courier New', monospace; width: 300px; margin: 16px auto; color: #0f172a; font-size: 12px; }
+          body { font-family: 'Courier New', monospace; width: min(calc(100% - 16px), 300px); margin: 16px auto; color: #0f172a; font-size: 12px; }
           h2 { margin: 0 0 4px; text-align: center; font-size: 16px; }
           .sub { text-align: center; color: #475569; margin-bottom: 10px; font-size: 11px; }
           .sep { border-top: 1px dashed #94a3b8; margin: 10px 0; }
@@ -373,7 +374,7 @@ export default function HistorialVentas() {
         </style>
       </head>
       <body>
-        <h2>MINIMERCADO JD</h2>
+        <h2>${escaparHtml(sesion?.negocio?.nombre || 'Recibo de venta')}</h2>
         <div class="sub">Copia de Ticket #${escaparHtml(ventaSeleccionada.idVenta)}</div>
         <div><strong>Factura:</strong> ${escaparHtml(ventaSeleccionada.numero_factura || '—')}</div>
         <div><strong>Fecha:</strong> ${escaparHtml(fechaOriginal)}</div>

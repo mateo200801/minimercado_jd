@@ -1,31 +1,69 @@
 import { useEffect, useState } from 'react';
-import API_URL from '../config/api';
+import Acceso, { CampoContrasena } from '../components/Acceso';
 import Notificaciones from '../components/Notificaciones';
+import API_URL from '../config/api';
 import './Plataforma.css';
 
 const states = ['Pendiente', 'Activo', 'Suspendido'];
+const stateStyle = { Pendiente: 'pending', Activo: 'active', Suspendido: 'suspended' };
+const actions = { Activo: 'Suspender', Suspendido: 'Reactivar', Pendiente: 'Activar' };
+const pageSize = 25;
+const numberFormat = new Intl.NumberFormat('es-CO');
 const dateFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
 
 async function request(path, { token, body, method, signal } = {}) {
-    const response = await fetch(`${API_URL}/api/plataforma${path}`, {
-        method, signal,
-        headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            ...(body ? { 'Content-Type': 'application/json' } : {})
-        },
-        body: body ? JSON.stringify(body) : undefined
-    });
-    const data = await response.json();
-    if (!response.ok) throw Object.assign(new Error(data.message || 'La solicitud no se pudo completar.'), { status: response.status });
+    let response;
+    try {
+        response = await fetch(`${API_URL}/api/plataforma${path}`, {
+            method, signal,
+            headers: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                ...(body ? { 'Content-Type': 'application/json' } : {})
+            },
+            body: body ? JSON.stringify(body) : undefined
+        });
+    } catch {
+        throw new Error('No se pudo conectar con la plataforma. Revisa tu conexión e inténtalo de nuevo.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+        throw Object.assign(new Error(data.message || 'La solicitud no se pudo completar.'), { status: response.status });
+    }
     return data;
+}
+
+function Estado({ value }) {
+    return <span className={`plataforma-estado ${stateStyle[value] || 'active'}`}>{value}</span>;
+}
+
+function Negocio({ business, onSelect }) {
+    const date = business.fecha_registro ? new Date(business.fecha_registro) : null;
+
+    return (
+        <article className="plataforma-negocio">
+            <div className="plataforma-negocio-titulo">
+                <h3>{business.nombre}</h3>
+                <Estado value={business.estado} />
+            </div>
+            <dl>
+                <div><dt>Identificador</dt><dd>{business.slug}</dd></div>
+                <div><dt>ID</dt><dd>{business.id_negocio}</dd></div>
+                <div><dt>Propietario</dt><dd>{business.propietario || 'Sin propietario registrado'}</dd></div>
+                <div><dt>Usuarios</dt><dd>{numberFormat.format(business.usuarios)}</dd></div>
+                <div><dt>Registro</dt><dd>{date && Number.isFinite(date.valueOf()) ? dateFormat.format(date) : 'Sin fecha disponible'}</dd></div>
+            </dl>
+            <button type="button" className="plataforma-boton plataforma-secundario"
+                onClick={() => onSelect(business)}>{actions[business.estado]}</button>
+        </article>
+    );
 }
 
 export default function Plataforma() {
     const [session, setSession] = useState(null);
     const [credentials, setCredentials] = useState({ usuario: '', contrasena: '' });
+    const [loginError, setLoginError] = useState('');
     const [notice, setNotice] = useState(null);
     const [busy, setBusy] = useState(false);
-    const [loading, setLoading] = useState(false);
     const [list, setList] = useState(null);
     const [summary, setSummary] = useState(null);
     const [search, setSearch] = useState('');
@@ -34,11 +72,26 @@ export default function Plataforma() {
     const [page, setPage] = useState(1);
     const [refresh, setRefresh] = useState(0);
     const [selected, setSelected] = useState(null);
+    const [resultKey, setResultKey] = useState('');
+    const [loadError, setLoadError] = useState('');
 
     const token = session?.token;
-    function report(error) {
-        if (error.status === 401 && token) setSession(null);
-        setNotice({ message: error.message, type: 'error' });
+    const key = JSON.stringify([query, status, page, refresh]);
+    const loading = resultKey !== key;
+
+    function clearSession(message = '') {
+        setSession(null);
+        setList(null);
+        setSummary(null);
+        setSelected(null);
+        setNotice(null);
+        setLoginError(message);
+        setSearch('');
+        setQuery('');
+        setStatus('');
+        setPage(1);
+        setResultKey('');
+        setLoadError('');
     }
 
     useEffect(() => {
@@ -47,41 +100,46 @@ export default function Plataforma() {
         const params = new URLSearchParams({ q: query, pagina: String(page) });
         if (status) params.set('estado', status);
         const options = { token, signal: controller.signal };
-        const load = async () => {
-            setLoading(true);
+
+        async function load() {
             try {
                 const [business, platform] = await Promise.all([
                     request(`/negocios?${params}`, options), request('/resumen', options)
                 ]);
                 if (controller.signal.aborted) return;
-                if (page > 1 && business.total <= (page - 1) * 25) {
-                    setPage(Math.max(1, Math.ceil(business.total / 25)));
+                if (page > 1 && business.total <= (page - 1) * pageSize) {
+                    setPage(Math.max(1, Math.ceil(business.total / pageSize)));
                     return;
                 }
                 setList(business);
                 setSummary(platform);
+                setLoadError('');
+                setResultKey(key);
             } catch (error) {
                 if (controller.signal.aborted) return;
-                if (error.status === 401) setSession(null);
-                setNotice({ message: error.message, type: 'error' });
-            } finally {
-                if (!controller.signal.aborted) setLoading(false);
+                if (error.status === 401) {
+                    clearSession('Tu sesión terminó. Inicia sesión de nuevo.');
+                    return;
+                }
+                setLoadError(error.message);
+                setResultKey(key);
             }
-        };
+        }
         load();
         return () => controller.abort();
-    }, [token, query, status, page, refresh]);
+    }, [token, query, status, page, key]);
 
     async function login(event) {
         event.preventDefault();
+        if (busy) return;
         setBusy(true);
-        setNotice(null);
+        setLoginError('');
         try {
             const data = await request('/login', { method: 'POST', body: credentials });
             setCredentials({ usuario: '', contrasena: '' });
-            setSession(data);
+            setSession({ token: data.token, usuario: data.usuario });
         } catch (error) {
-            report(error);
+            setLoginError(error.message);
         } finally {
             setBusy(false);
         }
@@ -98,7 +156,8 @@ export default function Plataforma() {
             });
             setNotice({ message: 'Estado actualizado.', type: 'exito' });
         } catch (error) {
-            report(error);
+            if (error.status === 401) clearSession('Tu sesión terminó. Inicia sesión de nuevo.');
+            else setNotice({ message: error.message, type: 'error' });
         } finally {
             setSelected(null);
             setBusy(false);
@@ -106,75 +165,94 @@ export default function Plataforma() {
         }
     }
 
+    if (!session) {
+        return (
+            <Acceso plataforma error={loginError} busy={busy} onSubmit={login}>
+                <div className="jd-access-field">
+                    <label htmlFor="plataforma-usuario">Usuario</label>
+                    <input id="plataforma-usuario" name="username" autoComplete="username" autoCapitalize="none"
+                        spellCheck={false} maxLength={50} required value={credentials.usuario}
+                        onChange={event => setCredentials({ ...credentials, usuario: event.target.value })} />
+                </div>
+                <CampoContrasena id="plataforma-password" value={credentials.contrasena}
+                    onChange={event => setCredentials({ ...credentials, contrasena: event.target.value })} />
+            </Acceso>
+        );
+    }
+
     return (
-        <main className={session ? 'plataforma' : 'plataforma plataforma-acceso'}>
+        <main className="plataforma">
             {notice && <Notificaciones mensaje={notice.message} tipo={notice.type} onCerrar={() => setNotice(null)} />}
-            {!session ? (
-                <form className="plataforma-tarjeta" onSubmit={login}>
-                    <a href="/">Volver al acceso de negocios</a>
-                    <h1>Administración de plataforma</h1>
-                    <label>Usuario<input autoComplete="username" maxLength={50} required value={credentials.usuario}
-                        onChange={event => setCredentials({ ...credentials, usuario: event.target.value })} /></label>
-                    <label>Contraseña<input type="password" autoComplete="current-password" maxLength={72} required value={credentials.contrasena}
-                        onChange={event => setCredentials({ ...credentials, contrasena: event.target.value })} /></label>
-                    <button disabled={busy}>{busy ? 'Ingresando…' : 'Iniciar sesión'}</button>
-                </form>
-            ) : (
-                <>
-                    <header>
-                        <div><h1>Administración de plataforma</h1><p>Minimercado JD · {session.usuario}</p></div>
-                        <button onClick={() => { setSession(null); setList(null); setSummary(null); setSelected(null); }}>Cerrar sesión</button>
-                    </header>
-                    {summary && <section className="plataforma-resumen" aria-label="Resumen de plataforma">
-                        {[['Estado', summary.estado], ['Negocios', summary.total], ['Usuarios', summary.usuarios],
-                            ...states.map(state => [state, summary.porEstado[state]])].map(([label, value]) =>
-                            <article key={label}><span>{label}</span><strong>{value}</strong></article>)}
-                    </section>}
-                    <section className="plataforma-tarjeta">
-                        <h2>Negocios registrados</h2>
-                        <form className="plataforma-filtros" onSubmit={event => { event.preventDefault(); setPage(1); setQuery(search.trim()); }}>
-                            <label>Nombre o identificador<input value={search} maxLength={150} onChange={event => setSearch(event.target.value)} /></label>
-                            <label>Estado<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
-                                <option value="">Todos</option>{states.map(state => <option key={state}>{state}</option>)}
-                            </select></label>
-                            <button>Buscar</button>
-                            <button type="button" onClick={() => setRefresh(value => value + 1)}>Actualizar</button>
-                        </form>
-                        {loading && <p role="status">Cargando negocios…</p>}
-                        {!loading && list?.negocios.length === 0 && <p>No se encontraron negocios.</p>}
-                        {!loading && list?.negocios.length > 0 && <div className="plataforma-lista">
-                            {list.negocios.map(business => <article key={business.id_negocio}>
-                                <h3>{business.nombre}</h3>
-                                <dl><dt>Identificador</dt><dd>{business.id_negocio} · {business.slug}</dd>
-                                    <dt>Propietario</dt><dd>{business.propietario || 'Sin propietario registrado'}</dd>
-                                    <dt>Registro</dt><dd>{dateFormat.format(new Date(business.fecha_registro))}</dd>
-                                    <dt>Usuarios</dt><dd>{business.usuarios}</dd><dt>Estado</dt><dd>{business.estado}</dd></dl>
-                                <button type="button" onClick={() => setSelected(business)}>
-                                    {{ Activo: 'Suspender', Suspendido: 'Reactivar', Pendiente: 'Activar' }[business.estado]}
-                                </button>
-                            </article>)}
-                        </div>}
-                        {list?.total > 25 && <nav className="plataforma-paginacion" aria-label="Paginación de negocios">
-                            <button disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Anterior</button>
-                            <span>Página {page} de {Math.ceil(list.total / 25)}</span>
-                            <button disabled={loading || page * 25 >= list.total} onClick={() => setPage(page + 1)}>Siguiente</button>
-                        </nav>}
-                    </section>
-                    {selected && <dialog ref={node => { if (node && !node.open) node.showModal(); }} onCancel={event => {
+            <header className="plataforma-cabecera">
+                <div className="plataforma-cabecera-interna">
+                    <span className="jd-access-brand"><span className="jd-access-mark" aria-hidden="true">JD</span> Minimercado JD</span>
+                    <div className="plataforma-cuenta">
+                        <span>{session.usuario}</span>
+                        <button type="button" className="plataforma-boton plataforma-secundario"
+                            disabled={busy} onClick={() => clearSession()}>Cerrar sesión</button>
+                    </div>
+                </div>
+            </header>
+            <div className="plataforma-contenido">
+                <section className="plataforma-encabezado">
+                    <div><h1>Administración de plataforma</h1><p>Revisa solicitudes y administra el acceso de los negocios.</p></div>
+                    {summary && <Estado value={summary.estado} />}
+                </section>
+                {summary && <section className="plataforma-resumen" aria-label="Resumen de plataforma">
+                    {[['Negocios', summary.total], ['Usuarios', summary.usuarios], ['Activos', summary.porEstado.Activo],
+                        ['Pendientes', summary.porEstado.Pendiente], ['Suspendidos', summary.porEstado.Suspendido]].map(([label, value]) =>
+                        <article key={label}><span>{label}</span><strong>{numberFormat.format(value)}</strong></article>)}
+                </section>}
+                <section className="plataforma-tarjeta" aria-labelledby="plataforma-lista-titulo" aria-busy={loading}>
+                    <div className="plataforma-tarjeta-titulo">
+                        <h2 id="plataforma-lista-titulo">Negocios registrados</h2>
+                        {list && !loading && !loadError && <span>{numberFormat.format(list.total)} en esta búsqueda</span>}
+                    </div>
+                    <form className="plataforma-filtros" onSubmit={event => {
                         event.preventDefault();
-                        if (!busy) setSelected(null);
-                    }} aria-labelledby="confirmar-estado">
-                        <form onSubmit={changeStatus}>
-                            <h2 id="confirmar-estado">Confirmar cambio de estado</h2>
-                            <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{selected.nombre}</strong>.</p>
-                            <div className="plataforma-paginacion">
-                                <button type="button" autoFocus disabled={busy} onClick={() => setSelected(null)}>Cancelar</button>
-                                <button disabled={busy}>{busy ? 'Guardando…' : 'Confirmar'}</button>
-                            </div>
-                        </form>
-                    </dialog>}
-                </>
-            )}
+                        setPage(1);
+                        setQuery(search.trim());
+                        setRefresh(value => value + 1);
+                    }}>
+                        <label htmlFor="buscar-negocio">Nombre o identificador
+                            <input id="buscar-negocio" type="search" value={search} maxLength={150}
+                                onChange={event => setSearch(event.target.value)} />
+                        </label>
+                        <label htmlFor="filtrar-estado">Estado
+                            <select id="filtrar-estado" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+                                <option value="">Todos</option>{states.map(state => <option key={state}>{state}</option>)}
+                            </select>
+                        </label>
+                        <button className="plataforma-boton">Buscar</button>
+                        <button className="plataforma-boton plataforma-secundario" type="button"
+                            onClick={() => setRefresh(value => value + 1)}>Actualizar</button>
+                    </form>
+                    {loading && <p className="plataforma-mensaje" role="status">Cargando negocios…</p>}
+                    {!loading && loadError && <p className="plataforma-mensaje plataforma-error" role="alert">{loadError}</p>}
+                    {!loading && !loadError && list?.negocios.length === 0 && <p className="plataforma-mensaje">No se encontraron negocios.</p>}
+                    {!loading && !loadError && list?.negocios.length > 0 && <div className="plataforma-lista">
+                        {list.negocios.map(business => <Negocio key={business.id_negocio} business={business} onSelect={setSelected} />)}
+                    </div>}
+                    {!loading && !loadError && list?.total > pageSize && <nav className="plataforma-paginacion" aria-label="Paginación de negocios">
+                        <button className="plataforma-boton plataforma-secundario" disabled={page === 1} onClick={() => setPage(page - 1)}>Anterior</button>
+                        <span>Página {page} de {Math.ceil(list.total / pageSize)}</span>
+                        <button className="plataforma-boton plataforma-secundario" disabled={page * pageSize >= list.total} onClick={() => setPage(page + 1)}>Siguiente</button>
+                    </nav>}
+                </section>
+            </div>
+            {selected && <dialog className="plataforma-dialogo" ref={node => { if (node && !node.open) node.showModal(); }}
+                onCancel={event => { event.preventDefault(); if (!busy) setSelected(null); }} aria-labelledby="confirmar-estado">
+                <form onSubmit={changeStatus}>
+                    <h2 id="confirmar-estado">{actions[selected.estado]} negocio</h2>
+                    <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{selected.nombre}</strong>.</p>
+                    <div className="plataforma-paginacion">
+                        <button className="plataforma-boton plataforma-secundario" type="button" autoFocus disabled={busy}
+                            onClick={() => setSelected(null)}>Cancelar</button>
+                        <button className={`plataforma-boton ${selected.estado === 'Activo' ? 'plataforma-peligro' : ''}`}
+                            disabled={busy}>{busy ? 'Guardando…' : 'Confirmar'}</button>
+                    </div>
+                </form>
+            </dialog>}
         </main>
     );
 }

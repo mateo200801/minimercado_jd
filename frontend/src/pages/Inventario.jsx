@@ -1,6 +1,6 @@
 
 import API_URL, { apiFetch } from '../config/api';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import './Inventario.css';
 import Notificaciones from '../components/Notificaciones';
 
@@ -168,7 +168,7 @@ const cargarDatos = () => {
                     'error'
                 );
             }
-        } catch (error) {
+        } catch {
             mostrarNotificacion(
                 'Error de conexión con el servidor',
                 'error'
@@ -232,7 +232,7 @@ const cargarDatos = () => {
                     'error'
                 );
             }
-        } catch (error) {
+        } catch {
             mostrarNotificacion(
                 'Error de conexión con el servidor',
                 'error'
@@ -296,7 +296,7 @@ const cargarDatos = () => {
                     'error'
                 );
             }
-        } catch (error) {
+        } catch {
             mostrarNotificacion(
                 'Error de conexión con el servidor',
                 'error'

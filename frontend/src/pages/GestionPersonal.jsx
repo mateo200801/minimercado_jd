@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import API_URL, { apiFetch } from '../config/api';
 import Notificaciones from '../components/Notificaciones';
 
@@ -8,6 +8,7 @@ export default function GestionPersonal() {
         localStorage.getItem('sesion_pos') || '{}'
     );
 
+    const token = sesion?.token || '';
     const [usuarios, setUsuarios] = useState([]);
 
     const permisosPredeterminados = ['pos', 'inventario', 'historial'];
@@ -38,10 +39,10 @@ export default function GestionPersonal() {
     const [mostrarModalDespedir, setMostrarModalDespedir] = useState(false);
     const [usuarioDespedir, setUsuarioDespedir] = useState(null);
 
-    const mostrarNotificacion = (texto, tipo = 'exito') => {
+    const mostrarNotificacion = useCallback((texto, tipo = 'exito') => {
         setMensaje(texto);
         setTipoNotificacion(tipo);
-    };
+    }, []);
 
     const cerrarNotificacion = () => {
         setMensaje('');
@@ -51,15 +52,17 @@ export default function GestionPersonal() {
     // CARGAR PERSONAL
     // ==========================================
 
-    const cargarUsuarios = async () => {
+    const cargarUsuarios = useCallback(async signal => {
         try {
             const res = await apiFetch(`${API_URL}/api/usuarios`, {
+                signal,
                 headers: {
-                    Authorization: `Bearer ${sesion?.token || ''}`
+                    Authorization: `Bearer ${token}`
                 }
             });
 
             const data = await res.json();
+            if (signal?.aborted) return;
 
             if (!res.ok || !data.success) {
                 mostrarNotificacion(
@@ -72,17 +75,23 @@ export default function GestionPersonal() {
             setUsuarios(data.usuarios || []);
 
         } catch (error) {
+            if (signal?.aborted) return;
             console.error('Error al cargar usuarios:', error);
             mostrarNotificacion(
                 'Error de conexión al cargar el personal.',
                 'error'
             );
         }
-    };
+    }, [mostrarNotificacion, token]);
 
     useEffect(() => {
-        cargarUsuarios();
-    }, []);
+        const controller = new AbortController();
+        const inicio = window.setTimeout(() => cargarUsuarios(controller.signal));
+        return () => {
+            window.clearTimeout(inicio);
+            controller.abort();
+        };
+    }, [cargarUsuarios]);
 
     // ==========================================
     // LIMPIAR FORMULARIO

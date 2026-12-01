@@ -1,9 +1,13 @@
 .app-principal { height: 100dvh !important; }
 .area-trabajo { min-width: 0; height: 100dvh !important; }
 .menu-fondo { display: none; }
+.jd-modulo-barra { gap: .8rem; }
+.jd-modulo-barra > button { flex: 0 0 45px; min-height: 44px; }
+.jd-modulo-etiqueta { display: grid; min-width: 0; gap: .15rem; color: #173653; }
+.jd-modulo-etiqueta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jd-modulo-etiqueta span { font-size: .8rem; color: #4b617a; }
 .menu-lateral { overflow-y: auto !important; height: 100dvh !important; }
 .corte-tabla, .pv-tabla { max-width: 100%; overflow: auto; }
-.registro-usuario { display: grid; gap: .45rem; margin-bottom: 1rem; color: #334155; font-size: 13px; font-weight: bold; }
 .inv-nueva-categoria { display: flex; align-items: center; flex-wrap: wrap; gap: .625rem; margin: .75rem 0; }
 .inv-nueva-categoria input { min-width: 0; min-height: 40px; padding: .5rem; border: 1px solid #cbd5e1; border-radius: 8px; }
 .inv-nueva-categoria button:disabled { opacity: .6; cursor: default; }
@@ -46,9 +50,7 @@
 }
 
 @media (max-width: 550px) {
-    .registro-pagina { padding: 12px !important; }
-    .registro-pagina > div { padding: 20px !important; }
-    .registro-pagina input, .login-campo input, .punto-venta input, .inventario input, .inv-formulario input,
+    .punto-venta input, .inventario input, .inv-formulario input,
     .gestion-personal input, .historial-venta input, .corte-caja input { font-size: 16px !important; }
     .gestion-personal, .corte-caja, .historial-lista, .historial-detalle { padding: 12px !important; }
     .corte-caja > div { max-width: 100%; box-sizing: border-box; }
@@ -59,4 +61,27 @@
     .inv-nueva-categoria label { width: 100%; }
     .inv-nueva-categoria input { flex: 1 1 100%; }
     .inv-fila-campos { display: block !important; }
+}
+
+/* El ticket refluye por producto en teléfonos y mantiene visibles sus datos. */
+@media (max-width: 600px) {
+    .pv-tabla table { position: relative; min-width: 0; }
+    .pv-tabla thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    .pv-tabla tbody { display: block; }
+    .pv-tabla .pv-linea {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: .48rem .8rem;
+        padding: .78rem;
+        align-items: end;
+    }
+    .pv-tabla .pv-linea td { min-width: 0; padding: 0 !important; overflow-wrap: anywhere; }
+    .pv-linea .pv-linea-nombre { grid-area: 1 / 1 / 2 / 3; font-weight: 700; }
+    .pv-linea .pv-linea-codigo { grid-area: 2 / 1 / 3 / 2; }
+    .pv-linea .pv-linea-precio { grid-area: 2 / 2 / 3 / 3; }
+    .pv-linea .pv-linea-cantidad { grid-area: 3 / 1 / 4 / 3; }
+    .pv-linea .pv-linea-importe { grid-area: 4 / 1 / 5 / 2; }
+    .pv-linea .pv-linea-eliminar { grid-area: 4 / 2 / 5 / 3; justify-self: end; }
+    .pv-linea td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .15rem; color: #4b617a; font-size: .76rem; font-weight: 600; }
+    .pv-linea .pv-linea-cantidad button, .pv-linea .pv-linea-cantidad input, .pv-linea .pv-linea-eliminar button { min-width: 44px; min-height: 44px; }
 }

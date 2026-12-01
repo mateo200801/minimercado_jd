@@ -14,6 +14,11 @@ import GestionPersonal from './pages/GestionPersonal';
 import Dashboard from './pages/Dashboard';
 import Notificaciones from './components/Notificaciones';
 
+const modulos = {
+  dashboard: 'Dashboard', pos: 'Punto de venta', inventario: 'Inventario', historial: 'Historial de ventas',
+  corte: 'Corte de caja', personal: 'Gestión de personal'
+};
+
 // Recuperar una sesión válida guardada en el navegador.
 const leerSesionGuardada = () => {
   try {
@@ -34,8 +39,8 @@ const leerSesionGuardada = () => {
 
     return sesion;
 
-  } catch (error) {
-    localStorage.removeItem('sesion_pos');
+  } catch {
+    try { localStorage.removeItem('sesion_pos'); } catch { /* El almacenamiento está bloqueado. */ }
     return null;
   }
 };
@@ -73,12 +78,13 @@ export default function App() {
   // Guarda el stock anterior de cada producto.
   const inventarioAnterior = useRef(null);
 
-  // Actualizar la vista inicial cuando se inicia o recupera una sesión.
+
   useEffect(() => {
-    if (sesionActiva) {
-      setVistaActual(obtenerVistaInicial(sesionActiva));
-    }
-  }, [sesionActiva]);
+    if (!menuAbierto) return;
+    const cerrarConEscape = event => { if (event.key === 'Escape') setMenuAbierto(false); };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [menuAbierto]);
 
   // Revisar productos agotados y detectar cambios de existencias.
   useEffect(() => {
@@ -234,6 +240,7 @@ export default function App() {
     inventarioAnterior.current = null;
     setNotificacion(null);
     setMenuAbierto(false);
+    setVistaActual(obtenerVistaInicial(sesion));
     setSesionActiva(sesion);
   };
 
@@ -446,7 +453,7 @@ export default function App() {
       >
 
         {/* BARRA SUPERIOR */}
-        <div style={{
+        <header className="jd-modulo-barra" style={{
           height: '60px',
           minHeight: '60px',
           display: 'flex',
@@ -456,11 +463,11 @@ export default function App() {
           background: '#f1f5f9',
           borderBottom: '1px solid #e2e8f0'
         }}>
-          <button
+          <button type="button"
             onClick={() => setMenuAbierto(!menuAbierto)}
             aria-expanded={menuAbierto}
             aria-controls="menu-modulos"
-            title={menuAbierto ? 'Ocultar menú' : 'Mostrar menú'}
+            aria-label={menuAbierto ? 'Ocultar menú' : 'Mostrar menú'}
             style={{
               width: '45px',
               height: '42px',
@@ -473,9 +480,13 @@ export default function App() {
               boxShadow: '0 3px 10px rgba(0,0,0,0.15)'
             }}
           >
-            ☰
+            <span aria-hidden="true">☰</span>
           </button>
-        </div>
+          <div className="jd-modulo-etiqueta">
+            <strong>{sesionActiva.negocio.nombre}</strong>
+            <span>{modulos[vistaActual] || 'Inicio'}</span>
+          </div>
+        </header>
 
         {/* CONTENIDO DE CADA SECCIÓN */}
         <div style={{

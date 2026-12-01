@@ -27,6 +27,7 @@ export default function PuntoDeVenta() {
         }
     })();
 
+    const nombreNegocio = sesionGuardada.negocio?.nombre || 'Recibo de venta';
     const usuarioActivo = sesionGuardada.usuario || sesionGuardada;
     const idCajero = usuarioActivo.id_usuario || usuarioActivo.id || 1;
     const nombreCajero = usuarioActivo.nombre || 'Administrador';
@@ -39,7 +40,6 @@ export default function PuntoDeVenta() {
 
     const [busqueda, setBusqueda] = useState('');
     const [productosDisponibles, setProductosDisponibles] = useState([]);
-    const [sugerencias, setSugerencias] = useState([]);
     const [cantidadesEditando, setCantidadesEditando] = useState({});
 
     // ESTADOS DEL COBRO
@@ -245,7 +245,6 @@ export default function PuntoDeVenta() {
 
         setCantidadesEditando({});
         setBusqueda('');
-        setSugerencias([]);
         limpiarFormularioCobro();
 
         mostrarNotificacion('Nuevo ticket creado.', 'exito');
@@ -262,7 +261,6 @@ export default function PuntoDeVenta() {
 
         setCantidadesEditando({});
         setBusqueda('');
-        setSugerencias([]);
         setMostrarModalCobro(false);
         setMostrarModalPendiente(false);
         limpiarFormularioCobro();
@@ -321,7 +319,6 @@ export default function PuntoDeVenta() {
 
         setCantidadesEditando({});
         setBusqueda('');
-        setSugerencias([]);
         setMostrarModalCobro(false);
         setMostrarModalPendiente(false);
         limpiarFormularioCobro();
@@ -338,10 +335,11 @@ export default function PuntoDeVenta() {
             );
         } catch (error) {
             console.error('Error al guardar los tickets:', error);
-            mostrarNotificacion(
-                'No fue posible guardar los tickets en el navegador.',
-                'error'
-            );
+            const aviso = window.setTimeout(() => setNotificacion({
+                mensaje: 'No fue posible guardar los tickets en el navegador.',
+                tipo: 'error'
+            }));
+            return () => window.clearTimeout(aviso);
         }
     }, [estadoTickets, claveTickets]);
 
@@ -382,25 +380,11 @@ const cargarProductos = useCallback(() => {
     }, [cargarProductos]);
 
     // BUSCADOR
-    const handleBusquedaChange = (e) => {
-        const texto = e.target.value;
-        setBusqueda(texto);
-
-        if (!texto.trim()) {
-            setSugerencias([]);
-            return;
-        }
-
-        const filtrados = productosDisponibles.filter(p =>
-            String(p.descripcion || '')
-                .toLowerCase()
-                .includes(texto.toLowerCase()) ||
-            (p.codigo_barras &&
-                String(p.codigo_barras).includes(texto))
-        );
-
-        setSugerencias(filtrados);
-    };
+    const textoBusqueda = busqueda.trim().toLowerCase();
+    const sugerencias = textoBusqueda ? productosDisponibles.filter(producto =>
+        String(producto.descripcion || '').toLowerCase().includes(textoBusqueda) ||
+        String(producto.codigo_barras || '').toLowerCase().includes(textoBusqueda)
+    ) : [];
 
     // AGREGAR PRODUCTO
     const agregarAlCarrito = (prod) => {
@@ -449,7 +433,6 @@ const cargarProductos = useCallback(() => {
         }
 
         setBusqueda('');
-        setSugerencias([]);
     };
 
     // CAMBIAR CANTIDAD
@@ -572,7 +555,7 @@ const cargarProductos = useCallback(() => {
             </tr>
         `).join('');
 
-        let detallePago = '';
+        let detallePago;
 
         if (metodo === 'Mixto') {
             detallePago = `
@@ -673,7 +656,7 @@ const cargarProductos = useCallback(() => {
                 </style>
             </head>
             <body>
-                <h2>MINIMERCADO JD</h2>
+                <h2>${escaparHtmlTicket(nombreNegocio)}</h2>
                 <div class="centro muted">Comprobante de venta</div>
                 <div class="linea"></div>
 
@@ -708,18 +691,13 @@ const cargarProductos = useCallback(() => {
 
                 <div class="linea"></div>
                 <div class="gracias">¡Gracias por su compra!</div>
-                <p class="centro muted">Minimercado JD</p>
             </body>
             </html>
         `);
 
         ventana.document.close();
         ventana.focus();
-
-        ventana.onload = () => {
-            ventana.focus();
-            ventana.print();
-        };
+        ventana.print();
     };
 
     // CONFIRMAR Y REGISTRAR COBRO
@@ -960,7 +938,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                 alignItems: 'center'
             }}>
                 <h2 style={{ margin: 0, fontSize: '18px' }}>
-                    🛒 Punto de Venta - Minimercado JD
+                    🛒 Punto de Venta
                 </h2>
 
                 <span style={{
@@ -989,15 +967,23 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                     gap: '10px',
                     alignItems: 'center'
                 }}>
-                    <label style={{ fontWeight: 'bold', color: '#1f3b58' }}>
+                    <label htmlFor="pv-busqueda" style={{ fontWeight: 'bold', color: '#1f3b58' }}>
                         Buscar Producto:
                     </label>
 
                     <input
+                        id="pv-busqueda"
                         className="pv-input"
                         type="text"
+                        autoComplete="off" autoCapitalize="none" spellCheck={false}
                         value={busqueda}
-                        onChange={handleBusquedaChange}
+                        onChange={event => setBusqueda(event.target.value)}
+                        onKeyDown={event => {
+                            if (event.key !== 'Enter') return;
+                            const exacto = sugerencias.find(producto => String(producto.codigo_barras || '').toLowerCase() === textoBusqueda);
+                            const producto = exacto || (sugerencias.length === 1 ? sugerencias[0] : null);
+                            if (producto) agregarAlCarrito(producto);
+                        }}
                         placeholder="Escribe el nombre o código de barras..."
                         style={{
                             flex: 1,
@@ -1012,7 +998,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                 {sugerencias.length > 0 && (
                     <div className="pv-lista-sugerencias" style={{
                         position: 'absolute',
-                        top: '60px',
+                        top: '100%',
                         left: '15px',
                         right: '15px',
                         background: 'white',
@@ -1024,12 +1010,15 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                         overflowY: 'auto'
                     }}>
                         {sugerencias.map(prod => (
-                            <div
+                            <button type="button"
                                 className="pv-producto-sugerido"
                                 key={prod.id_producto}
                                 onClick={() => agregarAlCarrito(prod)}
                                 style={{
+                                    width: '100%',
+                                    textAlign: 'left',
                                     padding: '10px 15px',
+                                    border: 0,
                                     borderBottom: '1px solid #f1f5f9',
                                     display: 'flex',
                                     justifyContent: 'space-between',
@@ -1054,7 +1043,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                 }}>
                                     ${prod.precio_venta} | Stock: {prod.stock_actual}
                                 </span>
-                            </div>
+                            </button>
                         ))}
                     </div>
                 )}
@@ -1175,30 +1164,30 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                 </div>
 
                 <div className="pv-tabla" style={{ flex: 1, overflowY: 'auto' }}>
-                    <table style={{
+                    <table aria-label="Productos del ticket" role="table" style={{
                         width: '100%',
                         borderCollapse: 'collapse',
                         textAlign: 'left',
                         fontSize: '14px'
                     }}>
-                        <thead>
-                            <tr style={{
+                        <thead role="rowgroup">
+                            <tr role="row" style={{
                                 background: '#f1f5f9',
                                 borderBottom: '2px solid #cbd5e1'
                             }}>
-                                <th style={{ padding: '10px' }}>Código</th>
-                                <th style={{ padding: '10px' }}>Descripción</th>
-                                <th style={{ padding: '10px' }}>Precio Venta</th>
-                                <th style={{ padding: '10px' }}>Cantidad</th>
-                                <th style={{ padding: '10px' }}>Importe</th>
-                                <th style={{ padding: '10px' }}>Eliminar</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Código</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Descripción</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Precio Venta</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Cantidad</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Importe</th>
+                                <th scope="col" role="columnheader" style={{ padding: '10px' }}>Eliminar</th>
                             </tr>
                         </thead>
 
-                        <tbody>
+                        <tbody role="rowgroup">
                             {carrito.length === 0 ? (
-                                <tr>
-                                    <td colSpan="6" style={{
+                                <tr role="row">
+                                    <td role="cell" colSpan="6" style={{
                                         textAlign: 'center',
                                         padding: '40px',
                                         color: '#64748b'
@@ -1208,25 +1197,25 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                 </tr>
                             ) : (
                                 carrito.map(item => (
-                                    <tr
+                                    <tr className="pv-linea" role="row"
                                         key={item.id_producto}
                                         style={{
                                             borderBottom: '1px solid #e2e8f0'
                                         }}
                                     >
-                                        <td style={{ padding: '10px' }}>
-                                            {item.codigo_barras}
+                                        <td role="cell" className="pv-linea-codigo" data-label="Código" style={{ padding: '10px' }}>
+                                            {item.codigo_barras || '—'}
                                         </td>
 
-                                        <td style={{ padding: '10px' }}>
+                                        <td role="cell" className="pv-linea-nombre" style={{ padding: '10px' }}>
                                             {item.descripcion}
                                         </td>
 
-                                        <td style={{ padding: '10px' }}>
+                                        <td role="cell" className="pv-linea-precio" data-label="Precio" style={{ padding: '10px' }}>
                                             ${Number(item.precio_venta).toFixed(2)}
                                         </td>
 
-                                        <td style={{ padding: '10px' }}>
+                                        <td role="cell" className="pv-linea-cantidad" data-label="Cantidad" style={{ padding: '10px' }}>
                                             <div style={{
                                                 display: 'flex',
                                                 alignItems: 'center',
@@ -1234,6 +1223,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                             }}>
                                                 <button
                                                     type="button"
+                                                    aria-label={`Reducir cantidad de ${item.descripcion}`}
                                                     onClick={() => cambiarCantidad(
                                                         item.id_producto,
                                                         Number(item.cantidad) - 1
@@ -1244,6 +1234,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
 
                                                 <input
                                                     type="number"
+                                                    aria-label={`Cantidad de ${item.descripcion}`}
                                                     min="1"
                                                     value={
                                                         cantidadesEditando[item.id_producto] ??
@@ -1298,6 +1289,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
 
                                                 <button
                                                     type="button"
+                                                    aria-label={`Aumentar cantidad de ${item.descripcion}`}
                                                     onClick={() => cambiarCantidad(
                                                         item.id_producto,
                                                         Number(item.cantidad) + 1
@@ -1308,7 +1300,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                             </div>
                                         </td>
 
-                                        <td style={{
+                                        <td role="cell" className="pv-linea-importe" data-label="Importe" style={{
                                             padding: '10px',
                                             fontWeight: 'bold',
                                             color: '#28a745'
@@ -1316,7 +1308,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                             ${Number(item.subtotal).toFixed(2)}
                                         </td>
 
-                                        <td style={{
+                                        <td role="cell" className="pv-linea-eliminar" style={{
                                             padding: '10px',
                                             textAlign: 'center'
                                         }}>
@@ -1325,7 +1317,7 @@ const response = await apiFetch(`${API_URL}/api/ventas`, {
                                                 onClick={() =>
                                                     eliminarDelCarrito(item.id_producto)
                                                 }
-                                                title="Eliminar producto del ticket"
+                                                aria-label={`Eliminar ${item.descripcion} del ticket`}
                                                 style={{
                                                     background: '#fee2e2',
                                                     color: '#dc2626',

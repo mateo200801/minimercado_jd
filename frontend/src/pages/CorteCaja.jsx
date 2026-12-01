@@ -1,6 +1,6 @@
 
 import API_URL, { apiFetch } from '../config/api';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Notificaciones from '../components/Notificaciones';
 import { formatoMoneda } from '../utils/formatoMoneda';
 
@@ -11,14 +11,9 @@ export default function CorteCaja() {
 
     const esAdmin = sesion.usuario.rol.toUpperCase() === 'ADMIN';
 
-    const obtenerFechaLocal = () => {
-        const hoy = new Date();
-        const anio = hoy.getFullYear();
-        const mes = String(hoy.getMonth() + 1).padStart(2, '0');
-        const dia = String(hoy.getDate()).padStart(2, '0');
-
-        return `${anio}-${mes}-${dia}`;
-    };
+    const obtenerFechaLocal = () => new Date().toLocaleDateString('en-CA', {
+        timeZone: 'America/Bogota'
+    });
 
     const [fechaInicio, setFechaInicio] = useState(obtenerFechaLocal());
     const [fechaFin, setFechaFin] = useState(obtenerFechaLocal());
@@ -29,115 +24,55 @@ export default function CorteCaja() {
     const [mensaje, setMensaje] = useState('');
     const [tipoNotificacion, setTipoNotificacion] = useState('exito');
 
-    const mostrarNotificacion = (texto, tipo = 'exito') => {
-        setMensaje(texto);
-        setTipoNotificacion(tipo);
-    };
+    const token = sesion.token || '';
+    const rangoValido = Boolean(fechaInicio && fechaFin && fechaInicio <= fechaFin);
 
-    const cerrarNotificacion = () => {
-        setMensaje('');
-    };
+    const cerrarNotificacion = () => setMensaje('');
 
-    // Cargar la lista de cajeros.
     useEffect(() => {
-        if (esAdmin) {
-            apiFetch(`${API_URL}/api/usuarios`, {
-    headers: {
-        Authorization: `Bearer ${sesion?.token || ''}`
-    }
-})
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        setListaUsuarios(data.usuarios);
-                    }
-                })
-                .catch(err => console.error(err));
-        }
-    }, [esAdmin]);
+        if (!esAdmin) return;
+        const controller = new AbortController();
+        apiFetch(API_URL + '/api/usuarios', {
+            signal: controller.signal,
+            headers: { Authorization: 'Bearer ' + token }
+        }).then(response => response.json()).then(data => {
+            if (!controller.signal.aborted && data.success) setListaUsuarios(data.usuarios);
+        }).catch(error => {
+            if (!controller.signal.aborted) console.error('Error al cargar cajeros:', error);
+        });
+        return () => controller.abort();
+    }, [esAdmin, token]);
 
-    // Consultar automáticamente el corte.
-    const generarCorte = async (signal) => {
-        setLoading(true);
-
-        try {
-            const queryParams = new URLSearchParams({
-                fechaInicio,
-                fechaFin,
-                ...(cajeroSeleccionado
-                    ? { id_cajero: cajeroSeleccionado }
-                    : {})
-            });
-
-           const res = await apiFetch(
-    `${API_URL}/api/corte/detalle?${queryParams}`,
-    {
-        signal,
-        headers: {
-            Authorization: `Bearer ${sesion?.token || ''}`
-        }
-    }
-);
-
-            const data = await res.json();
-
-            if (data.success) {
-                setDatosCorte(data.corte);
-            } else {
-                setDatosCorte(null);
-                mostrarNotificacion(
-                    data.message || 'No se pudo consultar el reporte',
-                    'error'
-                );
-            }
-
-        } catch (error) {
-            if (error.name !== 'AbortError') {
-                setDatosCorte(null);
-                mostrarNotificacion(
-                    'Error de conexión con el servidor',
-                    'error'
-                );
-            }
-        } finally {
-            if (!signal.aborted) {
-                setLoading(false);
-            }
-        }
-    };
-
-    // Actualizar cuando cambien las fechas o el cajero.
     useEffect(() => {
-        if (!fechaInicio || !fechaFin || fechaInicio > fechaFin) {
+        if (!rangoValido) return;
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            setLoading(true);
             setDatosCorte(null);
-            setLoading(false);
-            return;
-        }
-
-        const controlador = new AbortController();
-
-        generarCorte(controlador.signal);
-
+            try {
+                const filtro = new URLSearchParams({ fechaInicio, fechaFin });
+                if (cajeroSeleccionado) filtro.set('id_cajero', cajeroSeleccionado);
+                const response = await apiFetch(API_URL + '/api/corte/detalle?' + filtro, {
+                    signal: controller.signal,
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                const data = await response.json();
+                if (controller.signal.aborted) return;
+                if (!response.ok || !data.success) throw new Error(data.message || 'No se pudo consultar el reporte.');
+                setDatosCorte(data.corte);
+            } catch (error) {
+                if (controller.signal.aborted) return;
+                setMensaje(error.message || 'Error de conexión con el servidor.');
+                setTipoNotificacion('error');
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        });
         return () => {
-            controlador.abort();
+            window.clearTimeout(timer);
+            controller.abort();
         };
-    }, [fechaInicio, fechaFin, cajeroSeleccionado]);
-
-    if (!esAdmin) {
-        return (
-            <div style={{ padding: '30px' }}>
-                <div style={{
-                    background: '#fee2e2',
-                    color: '#dc2626',
-                    padding: '20px',
-                    borderRadius: '8px',
-                    fontWeight: 'bold'
-                }}>
-                    ⚠️ Solo el Administrador puede ver cortes.
-                </div>
-            </div>
-        );
-    }
+    }, [fechaInicio, fechaFin, cajeroSeleccionado, rangoValido, token]);
 
     return (
         <div className="corte-caja" style={{
@@ -178,10 +113,10 @@ export default function CorteCaja() {
                     marginTop: '20px'
                 }}>
 
-                    <div>
-                        <label style={labelStyle}>Cajero:</label>
+                    {esAdmin && <div>
+                        <label htmlFor="corte-cajero" style={labelStyle}>Cajero:</label>
 
-                        <select
+                        <select id="corte-cajero"
                             value={cajeroSeleccionado}
                             onChange={(e) => setCajeroSeleccionado(e.target.value)}
                             style={inputStyle}
@@ -197,13 +132,13 @@ export default function CorteCaja() {
                                 </option>
                             ))}
                         </select>
-                    </div>
+                    </div>}
 
                     <div>
-                        <label style={labelStyle}>Desde:</label>
+                        <label htmlFor="corte-inicio" style={labelStyle}>Desde:</label>
 
                         <input
-                            type="date"
+                            type="date" id="corte-inicio"
                             value={fechaInicio}
                             onChange={(e) => setFechaInicio(e.target.value)}
                             style={inputStyle}
@@ -211,10 +146,10 @@ export default function CorteCaja() {
                     </div>
 
                     <div>
-                        <label style={labelStyle}>Hasta:</label>
+                        <label htmlFor="corte-fin" style={labelStyle}>Hasta:</label>
 
                         <input
-                            type="date"
+                            type="date" id="corte-fin"
                             value={fechaFin}
                             onChange={(e) => setFechaFin(e.target.value)}
                             style={inputStyle}
@@ -233,7 +168,7 @@ export default function CorteCaja() {
                     </p>
                 )}
 
-                {loading && (
+                {rangoValido && loading && (
                     <p style={{
                         color: '#64748b',
                         fontSize: '13px',
@@ -246,7 +181,7 @@ export default function CorteCaja() {
             </div>
 
             {/* RESULTADOS DEL CORTE */}
-            {datosCorte && (
+            {rangoValido && datosCorte && (
                 <div>
 
                     {/* TARJETAS DE RESUMEN */}

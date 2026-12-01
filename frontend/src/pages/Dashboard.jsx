@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import API_URL, { apiFetch } from '../config/api';
 
 export default function Dashboard() {
@@ -14,7 +14,11 @@ export default function Dashboard() {
     const [fechaInicio, setFechaInicio] = useState(hoy);
     const [fechaFin, setFechaFin] = useState(hoy);
 
-    const cargarDashboard = async () => {
+    const solicitud = useRef(null);
+    const cargarDashboard = useCallback(async (inicio, fin) => {
+        solicitud.current?.abort();
+        const controller = new AbortController();
+        solicitud.current = controller;
         try {
             setCargando(true);
             setError('');
@@ -26,8 +30,9 @@ export default function Dashboard() {
             }
 
             const respuesta = await apiFetch(
-                `${API_URL}/api/dashboard?fechaInicio=${fechaInicio}&fechaFin=${fechaFin}`,
+                `${API_URL}/api/dashboard?fechaInicio=${inicio}&fechaFin=${fin}`,
                 {
+                    signal: controller.signal,
                     headers: {
                         Authorization: `Bearer ${sesion.token}`
                     }
@@ -44,18 +49,23 @@ export default function Dashboard() {
                 );
             }
 
-            setDatos(resultado);
-
+            if (!controller.signal.aborted) setDatos(resultado);
         } catch (err) {
-            setError(err.message);
+            if (!controller.signal.aborted) setError(err.message);
         } finally {
-            setCargando(false);
+            if (!controller.signal.aborted) setCargando(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
-        cargarDashboard();
-    }, []);
+        const inicio = window.setTimeout(() => cargarDashboard(hoy, hoy));
+        return () => {
+            window.clearTimeout(inicio);
+            solicitud.current?.abort();
+        };
+    }, [cargarDashboard, hoy]);
+
+    const actualizar = () => cargarDashboard(fechaInicio, fechaFin);
 
     const formatoDinero = (valor) =>
         Number(valor || 0).toLocaleString('es-CO', {
@@ -77,7 +87,7 @@ export default function Dashboard() {
             <div className="dashboard-compacto estado-dashboard">
                 <h2>Dashboard</h2>
                 <p style={{ color: '#dc3545' }}>{error}</p>
-                <button className="boton-actualizar" onClick={cargarDashboard}>
+                <button className="boton-actualizar" onClick={actualizar}>
                     Intentar nuevamente
                 </button>
             </div>
@@ -441,7 +451,7 @@ export default function Dashboard() {
 
                 <button
                     className="boton-actualizar"
-                    onClick={cargarDashboard}
+                    onClick={actualizar}
                 >
                     ↻ Actualizar
                 </button>
@@ -472,7 +482,7 @@ export default function Dashboard() {
 
                 <button
                     className="boton-actualizar boton-filtro"
-                    onClick={cargarDashboard}
+                    onClick={actualizar}
                 >
                     Aplicar filtro
                 </button>
