@@ -7,14 +7,21 @@ const pool = mysql.createPool({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     port: process.env.DB_PORT||3306,
+    timezone: '-05:00',
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0
 });
 
+// Garantizar que toda sesión MySQL opere en hora de Colombia (UTC-5)
+pool.on('connection', (connection) => {
+    connection.query("SET time_zone = '-05:00'");
+});
+
 (async () => {
     try {
         const connection = await pool.getConnection();
+        await connection.query("SET time_zone = '-05:00'");
         console.log("Conexión exitosa a la base de datos");
         connection.release();
     }

@@ -1,39 +1,228 @@
+
 const express = require('express');
 const router = express.Router();
 
-// Importación de Controladores (Añadido actualizarUsuario aquí)
-const { obtenerUsuarios, login, crearUsuario, eliminarUsuario, actualizarUsuario } = require('../controllers/authController');
-const { obtenerProductos, obtenerCategorias, buscarPorCodigo, crearProducto, actualizarProducto, ajustarStock, eliminarProducto } = require('../controllers/productoController');
-const { registrarVenta, obtenerVentas, cancelarVenta } = require('../controllers/ventaController');
+// Controladores
+const {
+    obtenerUsuarios,
+    login,
+    registrarNegocio,
+    crearUsuario,
+    eliminarUsuario,
+    actualizarUsuario,
+    reactivarUsuario
+} = require('../controllers/authController');
+
+const {
+    obtenerProductos,
+    obtenerCategorias,
+    buscarPorCodigo,
+    crearProducto,
+    actualizarProducto,
+    ajustarStock,
+    eliminarProducto
+} = require('../controllers/productoController');
+
+const {
+    registrarVenta,
+    obtenerVentas,
+    cancelarVenta
+} = require('../controllers/ventaController');
+
 const { obtenerCorteDetallado } = require('../controllers/corteController');
+const { obtenerDashboard } = require('../controllers/dashboardController');
 
-// --- Rutas de Autenticación y Gestión de Usuarios ---
-router.get('/usuarios', obtenerUsuarios); 
-router.get('/auth/usuarios', obtenerUsuarios); 
+// Middleware de seguridad
+const {
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    protegerPermiso
+} = require('../middlewares/authMiddleware');
+
+// ==========================================
+// AUTENTICACIÓN Y REGISTRO DE NEGOCIOS
+// ==========================================
+
+// Rutas públicas
 router.post('/auth/login', login);
-// (Se eliminó la ruta pública de registro por seguridad)
+router.post('/auth/registro-negocio', registrarNegocio);
 
-// --- Rutas de Personal (Contratar, Modificar y Despedir - Exclusivo Admin) ---
-router.post('/usuarios', crearUsuario);          // Contratar personal
-router.delete('/usuarios/:id', eliminarUsuario); // Despedir personal por ID
-router.put('/usuarios/:id', actualizarUsuario);  // Modificar personal o restablecer contraseña
+// ==========================================
+// GESTIÓN DE PERSONAL
+// Exclusiva para administradores del negocio
+// ==========================================
 
-// --- Rutas de Inventario y Categorías ---
-router.get('/productos', obtenerProductos);
-router.get('/categorias', obtenerCategorias); 
-router.get('/productos/codigo/:codigo', buscarPorCodigo);
-router.post('/productos', crearProducto);
-router.put('/productos/:id', actualizarProducto);
-router.put('/productos/:id/stock', ajustarStock);
-router.delete('/productos/:id', eliminarProducto);
+router.get(
+    '/usuarios',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    obtenerUsuarios
+);
 
-// --- Rutas de Ventas y Corte ---
-router.post('/ventas', registrarVenta);
-router.get('/ventas', obtenerVentas);
-router.delete('/ventas/:idVenta', cancelarVenta); 
+router.post(
+    '/usuarios',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    crearUsuario
+);
 
-// --- Rutas de Corte de Caja ---
-router.get('/corte', obtenerCorteDetallado);
-router.get('/corte/detalle', obtenerCorteDetallado);
+router.put(
+    '/usuarios/:id',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    actualizarUsuario
+);
+
+// Desactivar cajero sin eliminar su historial
+router.delete(
+    '/usuarios/:id',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    eliminarUsuario
+);
+
+// Reactivar cajero desactivado
+router.put(
+    '/usuarios/:id/activar',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    reactivarUsuario
+);
+
+// ==========================================
+// INVENTARIO Y CATEGORÍAS
+// ==========================================
+
+// Consultar productos: POS o Inventario
+router.get(
+    '/productos',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso(['pos', 'inventario']),
+    obtenerProductos
+);
+
+// Consultar categorías: Inventario
+router.get(
+    '/categorias',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('inventario'),
+    obtenerCategorias
+);
+
+router.get(
+    '/productos/codigo/:codigo',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso(['pos', 'inventario']),
+    buscarPorCodigo
+);
+
+// Crear productos
+router.post(
+    '/productos',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('inventario'),
+    crearProducto
+);
+
+// Modificar productos
+router.put(
+    '/productos/:id',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('inventario'),
+    actualizarProducto
+);
+
+// Ajustar existencias
+router.put(
+    '/productos/:id/stock',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('inventario'),
+    ajustarStock
+);
+
+// Eliminar productos
+router.delete(
+    '/productos/:id',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('inventario'),
+    eliminarProducto
+);
+
+// ==========================================
+// VENTAS E HISTORIAL
+// ==========================================
+
+// Registrar ventas: POS
+router.post(
+    '/ventas',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('pos'),
+    registrarVenta
+);
+
+// Consultar historial
+router.get(
+    '/ventas',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('historial'),
+    obtenerVentas
+);
+
+// Anular ventas: exclusivamente administradores
+router.delete(
+    '/ventas/:idVenta',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerAdmin,
+    cancelarVenta
+);
+
+// ==========================================
+// CORTE DE CAJA
+// ==========================================
+
+router.get(
+    '/corte',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('corte'),
+    obtenerCorteDetallado
+);
+
+router.get(
+    '/corte/detalle',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('corte'),
+    obtenerCorteDetallado
+);
+
+// ==========================================
+// DASHBOARD
+// Administradores y cajeros autorizados
+// ==========================================
+
+router.get(
+    '/dashboard',
+    protegerRuta,
+    verificarNegocioActivo,
+    protegerPermiso('dashboard'),
+    obtenerDashboard
+);
 
 module.exports = router;
