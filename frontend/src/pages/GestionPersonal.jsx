@@ -2,8 +2,9 @@
 import { useCallback, useState, useEffect } from 'react';
 import API_URL, { apiFetch } from '../config/api';
 import Notificaciones from '../components/Notificaciones';
+import CambiarContrasenaAdmin from '../components/CambiarContrasenaAdmin';
 
-export default function GestionPersonal() {
+export default function GestionPersonal({ onContrasenaCambiada }) {
     const sesion = JSON.parse(
         localStorage.getItem('sesion_pos') || '{}'
     );
@@ -34,6 +35,7 @@ export default function GestionPersonal() {
     const [accionUsuarioId, setAccionUsuarioId] = useState(null);
     const [recuperacion, setRecuperacion] = useState(null);
     const [copiado, setCopiado] = useState(false);
+    const [mostrarCambioAdmin, setMostrarCambioAdmin] = useState(false);
     const [mostrarFormulario, setMostrarFormulario] = useState(false);
     const [mensaje, setMensaje] = useState('');
     const [tipoNotificacion, setTipoNotificacion] = useState('exito');
@@ -515,6 +517,12 @@ export default function GestionPersonal() {
             }}>
                 👥 Gestión de Personal
             </h2>
+
+            <button type="button" className="jd-recovery-trigger jd-cambiar-mi-clave" onClick={() => setMostrarCambioAdmin(true)}>
+                Cambiar mi contraseña
+            </button>
+            {mostrarCambioAdmin && <CambiarContrasenaAdmin token={token} onCerrar={() => setMostrarCambioAdmin(false)}
+                onCambiada={onContrasenaCambiada} />}
 
             {/* TABLA DE EMPLEADOS */}
             <div style={{

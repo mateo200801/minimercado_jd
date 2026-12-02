@@ -853,7 +853,42 @@ const actualizarUsuario = async (req, res, next) => {
     }
 };
 
+async function cambiarContrasenaAdmin(req, res) {
+    const { actual, nueva } = req.body || {};
+    if (typeof actual !== 'string' || !actual || Buffer.byteLength(actual) > 72) {
+        return res.status(400).json({ success: false, message: 'Escribe tu contraseña actual.' });
+    }
+    if (!validBusinessPassword(nueva)) {
+        return res.status(400).json({ success: false, message: MENSAJE_CONTRASENA_NEGOCIO });
+    }
+
+    const { id_usuario, id_negocio, version_usuario, version_negocio } = req.usuario;
+    const [[cuenta]] = await db.execute(`
+        SELECT contrasena FROM usuarios
+        WHERE id_usuario = ? AND id_negocio = ? AND id_rol = 1 AND activo = 1 AND version_sesion = ?
+    `, [id_usuario, id_negocio, version_usuario]);
+    if (!cuenta || !(await bcrypt.compare(actual, cuenta.contrasena))) {
+        return res.status(400).json({ success: false, message: 'La contraseña actual es incorrecta.' });
+    }
+    if (actual === nueva) {
+        return res.status(400).json({ success: false, message: 'Elige una contraseña diferente de la actual.' });
+    }
+
+    const hash = await bcrypt.hash(nueva, 12);
+    const [resultado] = await db.execute(`
+        UPDATE usuarios u JOIN negocios n ON n.id_negocio = u.id_negocio
+        SET u.contrasena = ?, u.version_sesion = u.version_sesion + 1
+        WHERE u.id_usuario = ? AND u.id_negocio = ? AND u.id_rol = 1 AND u.activo = 1
+          AND u.version_sesion = ? AND n.version_sesion = ? AND n.estado = 'Activo'
+    `, [hash, id_usuario, id_negocio, version_usuario, version_negocio]);
+    if (resultado.affectedRows !== 1) {
+        return res.status(409).json({ success: false, message: 'Tu sesión ha cambiado. Inicia sesión de nuevo.' });
+    }
+    res.json({ success: true, message: 'Contraseña actualizada. Inicia sesión con la nueva.' });
+}
+
 module.exports = {
+    cambiarContrasenaAdmin,
     obtenerUsuarios,
     registrarNegocio,
     login,

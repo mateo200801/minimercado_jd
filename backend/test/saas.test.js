@@ -191,5 +191,19 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call(rutaRecuperacion, 400, { body });
     await call('/auth/sesion', 401, { token: vendedor });
     await call('/auth/login', 401, access(a, cashier));
-    await call('/auth/login', 200, { body: { slug: a.slug, usuario: cashier, contrasena: nueva } });
+    const vendedorNuevo = (await call('/auth/login', 200, { body: { slug: a.slug, usuario: cashier, contrasena: nueva } })).token;
+
+    const cambioAdmin = '/auth/cambiar-contrasena-admin';
+    const claveAdmin = 'A' + randomBytes(3).toString('hex').slice(0, 5);
+    const cambio = { actual: password, nueva: claveAdmin };
+    await call(cambioAdmin, 401, { body: cambio });
+    await call(cambioAdmin, 401, { token: platform, body: cambio });
+    await call(cambioAdmin, 403, { token: vendedorNuevo, body: cambio });
+    await call(cambioAdmin, 400, { token: restored, body: { ...cambio, actual: 'incorrecta' } });
+    await call(cambioAdmin, 400, { token: restored, body: { ...cambio, nueva: '1234' } });
+    await call(cambioAdmin, 200, { token: restored, body: { ...cambio, id_negocio: b.id_negocio } });
+    await call('/auth/sesion', 401, { token: restored });
+    await call('/auth/login', 401, access(a));
+    await call('/auth/login', 200, { body: { slug: a.slug, usuario: owner, contrasena: claveAdmin } });
+    await call('/auth/login', 200, access(b));
 });

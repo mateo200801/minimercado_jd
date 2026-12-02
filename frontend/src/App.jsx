@@ -520,7 +520,7 @@ export default function App() {
           )}
 
           {vistaActual === 'personal' && esAdmin && (
-            <GestionPersonal />
+            <GestionPersonal onContrasenaCambiada={cerrarSesion} />
           )}
 
           {!esAdmin && permisos.length === 0 && (

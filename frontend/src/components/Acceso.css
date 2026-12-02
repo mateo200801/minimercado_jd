@@ -106,4 +106,6 @@
 .jd-recovery-dialog label { display: block; margin-bottom: .4rem; font-weight: 650; }
 .jd-recovery-dialog input { width: 100%; padding: .65rem; border-radius: .55rem; border: 1px solid #aebdd0; font: 700 1.2rem/1.4 monospace; letter-spacing: .12em; }
 .jd-recovery-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.jd-password-dialog input { margin-bottom: 0; font: inherit; letter-spacing: normal; }
+.jd-cambiar-mi-clave { margin-bottom: 1rem; }
 .jd-recovery-actions button, .jd-recovery-trigger { min-height: 44px; padding: .5rem .8rem; border: 1px solid #afc2db; border-radius: .62rem; background: #edf4ff; color: #1b467a; font: inherit; font-weight: 700; cursor: pointer; }

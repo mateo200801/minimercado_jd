@@ -7,6 +7,7 @@ const { emitirCodigo, recuperarContrasena } = require('../controllers/recuperaci
 // Controladores
 const {
     obtenerUsuarios,
+    cambiarContrasenaAdmin,
     login,
     registrarNegocio,
     crearUsuario,
@@ -52,6 +53,8 @@ router.post('/auth/login', rateLimit(20, 15 * 60_000), login);
 router.post('/auth/recuperar-vendedor', rateLimit(10, 15 * 60_000), recuperarContrasena);
 router.post('/auth/registro-negocio', rateLimit(8, 60 * 60_000), registrarNegocio);
 router.get('/auth/sesion', protegerRuta, verificarNegocioActivo, (_req, res) => res.json({ success: true }));
+router.post('/auth/cambiar-contrasena-admin', protegerRuta, verificarNegocioActivo, protegerAdmin,
+    rateLimit(10, 15 * 60_000), cambiarContrasenaAdmin);
 
 // ==========================================
 // GESTIÓN DE PERSONAL
