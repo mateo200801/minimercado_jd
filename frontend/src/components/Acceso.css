@@ -81,6 +81,9 @@
 .jd-access-error { padding: .8rem; border: 1px solid #ffc7be; border-radius: .68rem; background: #fff1ef; color: #92291f; line-height: 1.4; font-size: .88rem; }
 .jd-access a, .jd-access-link { color: var(--jd-accent); font-weight: 700; text-underline-offset: .22em; }
 .jd-access-link { min-height: 44px; background: transparent; border: 0; cursor: pointer; font: inherit; font-weight: 750; text-align: left; text-decoration: underline; }
+.jd-access-negocio-recordado { justify-self: start; max-width: 100%; overflow-wrap: anywhere; font-size: .88rem; }
+.jd-access-recordar { display: flex; align-items: center; gap: .6rem; min-height: 44px; color: var(--jd-ink); cursor: pointer; font-size: .88rem; }
+.jd-access-recordar input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; accent-color: var(--jd-accent); }
 .jd-access-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .75rem; margin-top: 1.35rem; padding-top: .65rem; border-top: 1px solid #dce5ef; font-size: .88rem; }
 .jd-access-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .jd-access-confirmacion { display: grid; gap: .7rem; padding: 1rem; border-radius: .75rem; color: #214339; background: #e9f7f1; overflow-wrap: anywhere; }

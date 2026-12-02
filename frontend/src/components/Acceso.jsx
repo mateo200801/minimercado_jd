@@ -23,7 +23,7 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
     );
 }
 
-export default function Acceso({ plataforma = false, registro = false, recuperacion = false, success, error, busy, onSubmit, children, footer }) {
+export default function Acceso({ plataforma = false, registro = false, recuperacion = false, success, error, busy, onSubmit, onInput, children, footer }) {
     const formRef = useRef(null);
     const login = !registro && !recuperacion;
     const titulo = recuperacion ? 'Recuperar contraseña de vendedor'
@@ -34,7 +34,7 @@ export default function Acceso({ plataforma = false, registro = false, recuperac
         if (!login) return;
 
         const limpiar = () => {
-            for (const input of formRef.current?.querySelectorAll('input') || []) {
+            for (const input of formRef.current?.querySelectorAll('input:not([type="checkbox"])') || []) {
                 input.value = '';
                 input.readOnly = input !== document.activeElement;
             }
@@ -78,7 +78,7 @@ export default function Acceso({ plataforma = false, registro = false, recuperac
                             : plataforma ? 'Ingresa con tu cuenta de superadministrador.' : registro
                             ? 'Crea la cuenta de propietario para solicitar la activación.' : 'Ingresa el identificador de tu negocio y tus credenciales.'}</p>
                     </header>
-                    {success || <form ref={formRef} className="jd-access-form" onSubmit={onSubmit} aria-busy={busy}
+                    {success || <form ref={formRef} className="jd-access-form" onSubmit={onSubmit} onInput={onInput} aria-busy={busy}
                         autoComplete={login ? 'on' : undefined}
                         onPointerDown={login ? permitirEscritura : undefined}
                         onFocus={login ? permitirEscritura : undefined}>
