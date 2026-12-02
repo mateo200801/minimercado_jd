@@ -1,0 +1,1 @@
+ALTER TABLE negocios ADD COLUMN eliminado_en DATETIME(3) NULL;

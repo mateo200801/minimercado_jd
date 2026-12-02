@@ -61,6 +61,7 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     const b = await register('Negocio B ');
     const access = (business, usuario = owner) => ({ body: { slug: business.slug, usuario, contrasena: password } });
     await call('/auth/login', 403, access(a));
+    await call('/plataforma/negocios/' + a.id_negocio, 409, { token: platform, method: 'DELETE' });
     const updateBusiness = (business, estadoAnterior, estado, code = 200) =>
         call(`/plataforma/negocios/${business.id_negocio}/estado`, code,
             { token: platform, method: 'PATCH', body: { estado, estadoAnterior } });
@@ -206,4 +207,21 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call('/auth/login', 401, access(a));
     await call('/auth/login', 200, { body: { slug: a.slug, usuario: owner, contrasena: claveAdmin } });
     await call('/auth/login', 200, access(b));
+
+    const eliminar = '/plataforma/negocios/' + a.id_negocio;
+    await call(eliminar, 401, { token: tokenB, method: 'DELETE' });
+    await call(eliminar, 409, { token: platform, method: 'DELETE' });
+    await updateBusiness(a, 'Activo', 'Suspendido');
+    const anterior = await call('/plataforma/resumen', 200, { token: platform });
+    await call(eliminar, 200, { token: platform, method: 'DELETE' });
+    await call(eliminar, 409, { token: platform, method: 'DELETE' });
+    await updateBusiness(a, 'Suspendido', 'Activo', 409);
+    assert.equal((await call('/plataforma/negocios?q=' + a.slug + '&estado=Suspendido', 200, { token: platform })).total, 0);
+    const actual = await call('/plataforma/resumen', 200, { token: platform });
+    assert.equal(actual.total, anterior.total - 1);
+    assert.equal(actual.porEstado.Suspendido, anterior.porEstado.Suspendido - 1);
+    assert.equal(Number(actual.usuarios), Number(anterior.usuarios) - 2);
+    await call('/auth/login', 403, { body: { slug: a.slug, usuario: owner, contrasena: claveAdmin } });
+    const [[preservadas]] = await db.execute('SELECT COUNT(*) AS total FROM ventas WHERE id_negocio = ?', [a.id_negocio]);
+    assert.equal(Number(preservadas.total), 2);
 });

@@ -9,7 +9,7 @@ async function start() {
     }
     await db.query({ sql: 'SELECT 1', timeout: 5000 });
     await db.query('SELECT version_sesion FROM usuarios LIMIT 0');
-    await db.query('SELECT version_sesion FROM negocios LIMIT 0');
+    await db.query('SELECT version_sesion, eliminado_en FROM negocios LIMIT 0');
     await db.query('SELECT id_administrador FROM administradores_plataforma LIMIT 0');
     await db.query('SELECT id_venta FROM ventas_solicitudes LIMIT 0');
     await db.query('SELECT id_cajero_verificado FROM ventas LIMIT 0');

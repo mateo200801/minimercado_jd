@@ -51,7 +51,7 @@ router.get('/negocios', async (req, res) => {
     }
     const term = q.trim();
     const page = Number(pagina);
-    const clauses = [];
+    const clauses = ['n.eliminado_en IS NULL'];
     const params = [];
     if (estado) {
         clauses.push('n.estado = ?');
@@ -61,7 +61,7 @@ router.get('/negocios', async (req, res) => {
         clauses.push('(LOCATE(?, n.nombre) > 0 OR LOCATE(?, n.slug) > 0 OR CAST(n.id_negocio AS CHAR) = ?)');
         params.push(term, term, term);
     }
-    const where = clauses.length ? 'WHERE ' + clauses.join(' AND ') : '';
+    const where = 'WHERE ' + clauses.join(' AND ');
     const [negocios] = await db.execute(`
         SELECT n.id_negocio, n.nombre, n.slug, n.estado, n.fecha_registro,
             (SELECT u.nombre FROM usuarios u WHERE u.id_negocio = n.id_negocio AND u.id_rol = 1
@@ -75,8 +75,11 @@ router.get('/negocios', async (req, res) => {
 });
 
 router.get('/resumen', async (_req, res) => {
-    const [rows] = await db.execute('SELECT estado, COUNT(*) AS cantidad FROM negocios GROUP BY estado');
-    const [[{ usuarios }]] = await db.execute('SELECT COUNT(*) AS usuarios FROM usuarios');
+    const [rows] = await db.execute('SELECT estado, COUNT(*) AS cantidad FROM negocios WHERE eliminado_en IS NULL GROUP BY estado');
+    const [[{ usuarios }]] = await db.execute(`
+        SELECT COUNT(*) AS usuarios FROM usuarios u
+        JOIN negocios n ON n.id_negocio = u.id_negocio WHERE n.eliminado_en IS NULL
+    `);
     const porEstado = Object.fromEntries(states.map(state => [state, 0]));
     for (const row of rows) porEstado[row.estado] = Number(row.cantidad);
     const total = Object.values(porEstado).reduce((sum, count) => sum + count, 0);
@@ -93,13 +96,31 @@ router.patch('/negocios/:id/estado', rateLimit(40, 60_000), async (req, res) => 
     }
     const [result] = await db.execute(`
         UPDATE negocios SET estado = ?, version_sesion = version_sesion + 1
-        WHERE id_negocio = ? AND estado = ?
+        WHERE id_negocio = ? AND estado = ? AND eliminado_en IS NULL
     `, [estado, id, estadoAnterior]);
     if (!result.affectedRows) {
         return res.status(409).json({ success: false, message: 'El estado cambió. Actualiza el listado e inténtalo otra vez.' });
     }
     console.info('[Plataforma] Estado actualizado', { administrador: req.platformAdmin, negocio: Number(id), estado });
     res.json({ success: true, estado });
+});
+
+router.delete('/negocios/:id', rateLimit(40, 60_000), async (req, res) => {
+    const { id } = req.params;
+    if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) {
+        return res.status(400).json({ success: false, message: 'El negocio no es válido.' });
+    }
+
+    const [result] = await db.execute(`
+        UPDATE negocios SET eliminado_en = UTC_TIMESTAMP(3), version_sesion = version_sesion + 1
+        WHERE id_negocio = ? AND estado = 'Suspendido' AND eliminado_en IS NULL
+    `, [id]);
+    if (!result.affectedRows) {
+        return res.status(409).json({ success: false, message: 'Solo puedes eliminar un negocio suspendido que siga en la lista.' });
+    }
+
+    console.info('[Plataforma] Negocio retirado del listado', { administrador: req.platformAdmin, negocio: Number(id) });
+    res.json({ success: true });
 });
 
 module.exports = router;

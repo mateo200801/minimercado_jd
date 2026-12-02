@@ -52,8 +52,14 @@ function Negocio({ business, onSelect }) {
                 <div><dt>Usuarios</dt><dd>{numberFormat.format(business.usuarios)}</dd></div>
                 <div><dt>Registro</dt><dd>{date && Number.isFinite(date.valueOf()) ? dateFormat.format(date) : 'Sin fecha disponible'}</dd></div>
             </dl>
-            <button type="button" className="plataforma-boton plataforma-secundario"
-                onClick={() => onSelect(business)}>{actions[business.estado]}</button>
+            <div className="plataforma-negocio-acciones">
+                <button type="button" className="plataforma-boton plataforma-secundario"
+                    onClick={() => onSelect(business)}>{actions[business.estado]}</button>
+                {business.estado === 'Suspendido' && (
+                    <button type="button" className="plataforma-boton plataforma-peligro"
+                        onClick={() => onSelect({ ...business, eliminar: true })}>Eliminar negocio</button>
+                )}
+            </div>
         </article>
     );
 }
@@ -155,11 +161,16 @@ export default function Plataforma() {
         if (busy) return;
         setBusy(true);
         try {
-            await request(`/negocios/${selected.id_negocio}/estado`, {
-                token, method: 'PATCH',
-                body: { estado: selected.estado === 'Activo' ? 'Suspendido' : 'Activo', estadoAnterior: selected.estado }
-            });
-            setNotice({ message: 'Estado actualizado.', type: 'exito' });
+            if (selected.eliminar) {
+                await request(`/negocios/${selected.id_negocio}`, { token, method: 'DELETE' });
+                setNotice({ message: 'Negocio retirado de la lista.', type: 'exito' });
+            } else {
+                await request(`/negocios/${selected.id_negocio}/estado`, {
+                    token, method: 'PATCH',
+                    body: { estado: selected.estado === 'Activo' ? 'Suspendido' : 'Activo', estadoAnterior: selected.estado }
+                });
+                setNotice({ message: 'Estado actualizado.', type: 'exito' });
+            }
         } catch (error) {
             if (error.status === 401) clearSession('Tu sesión terminó. Inicia sesión de nuevo.');
             else setNotice({ message: error.message, type: 'error' });
@@ -246,13 +257,15 @@ export default function Plataforma() {
             {selected && <dialog className="plataforma-dialogo" ref={node => { if (node && !node.open) node.showModal(); }}
                 onCancel={event => { event.preventDefault(); if (!busy) setSelected(null); }} aria-labelledby="confirmar-estado">
                 <form onSubmit={changeStatus}>
-                    <h2 id="confirmar-estado">{actions[selected.estado]} negocio</h2>
-                    <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{selected.nombre}</strong>.</p>
+                    <h2 id="confirmar-estado">{selected.eliminar ? 'Eliminar' : actions[selected.estado]} negocio</h2>
+                    {selected.eliminar
+                        ? <p><strong>{selected.nombre}</strong> desaparecerá del panel. Su historial se conservará y seguirá sin acceso.</p>
+                        : <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{selected.nombre}</strong>.</p>}
                     <div className="plataforma-paginacion">
                         <button className="plataforma-boton plataforma-secundario" type="button" autoFocus disabled={busy}
                             onClick={() => setSelected(null)}>Cancelar</button>
-                        <button className={`plataforma-boton ${selected.estado === 'Activo' ? 'plataforma-peligro' : ''}`}
-                            disabled={busy}>{busy ? 'Guardando…' : 'Confirmar'}</button>
+                        <button className={`plataforma-boton ${selected.eliminar || selected.estado === 'Activo' ? 'plataforma-peligro' : ''}`}
+                            disabled={busy}>{busy ? 'Guardando…' : selected.eliminar ? 'Eliminar' : 'Confirmar'}</button>
                     </div>
                 </form>
             </dialog>}
