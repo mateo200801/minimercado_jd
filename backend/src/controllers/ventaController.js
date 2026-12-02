@@ -1,5 +1,6 @@
 
 const db = require('../config/db');
+const { paginaValida, datosPagina } = require('../services/paginacion');
 const { createHash, randomUUID } = require('node:crypto');
 
 const STOCK_MAXIMO = 2147483647;
@@ -564,7 +565,11 @@ const registrarVenta = async (req, res, next) => {
 const obtenerVentas = async (req, res, next) => {
     try {
         const idNegocio = obtenerIdNegocio(req);
-        const { fecha, metodo } = req.query;
+        const { fecha, metodo, pagina, q = '' } = req.query;
+        const solicitada = paginaValida(pagina);
+        if (!solicitada || typeof q !== 'string' || q.length > 150) {
+            return res.status(400).json({ success: false, message: 'La página o el filtro no son válidos.' });
+        }
 
         if (fecha && !validarFecha(fecha)) {
             return res.status(400).json({
@@ -612,7 +617,7 @@ const obtenerVentas = async (req, res, next) => {
                     ELSE 0
                 END AS monto_transferencia`;
 
-        let consulta = `
+        const campos = `
             SELECT
                 v.id_venta AS idVenta,
                 v.numero_factura,
@@ -639,6 +644,8 @@ const obtenerVentas = async (req, res, next) => {
                     u.nombre,
                     'Ex-empleado (Despedido)'
                 ) AS cajero
+        `;
+        let desde = `
             FROM ventas v
             LEFT JOIN usuarios u
                 ON v.id_cajero = u.id_usuario
@@ -669,20 +676,18 @@ const obtenerVentas = async (req, res, next) => {
             parametros.push(metodo);
         }
 
-        if (condiciones.length > 0) {
-            consulta += ' AND ' + condiciones.join(' AND ');
+        const texto = q.trim();
+        if (texto) {
+            condiciones.push(`(LOCATE(?, CAST(v.id_venta AS CHAR)) > 0 OR LOCATE(?, v.numero_factura) > 0
+                OR LOCATE(?, COALESCE(u.nombre, 'Ex-empleado (Despedido)')) > 0 OR LOCATE(?, v.metodo_pago) > 0)`);
+            parametros.push(texto, texto, texto, texto);
         }
-
-        consulta += `
-            ORDER BY
-                v.fecha_hora DESC,
-                v.id_venta DESC
-        `;
-
-        const [ventas] = await db.query(
-            consulta,
-            parametros
-        );
+        if (condiciones.length) desde += ' AND ' + condiciones.join(' AND ');
+        const [[{ total }]] = await db.execute('SELECT COUNT(*) AS total ' + desde, parametros);
+        const paginacion = datosPagina(total, solicitada);
+        const [ventas] = await db.execute(campos + desde +
+            ' ORDER BY v.fecha_hora DESC, v.id_venta DESC LIMIT ? OFFSET ?',
+            [...parametros, paginacion.limite, paginacion.offset]);
 
         if (ventas.length > 0) {
             const idsVentas = ventas.map(
@@ -736,7 +741,8 @@ const obtenerVentas = async (req, res, next) => {
 
         res.json({
             success: true,
-            ventas
+            ventas,
+            paginacion
         });
 
     } catch (error) {

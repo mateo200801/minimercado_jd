@@ -85,3 +85,8 @@
     .pv-linea td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .15rem; color: #4b617a; font-size: .76rem; font-weight: 600; }
     .pv-linea .pv-linea-cantidad button, .pv-linea .pv-linea-cantidad input, .pv-linea .pv-linea-eliminar button { min-width: 44px; min-height: 44px; }
 }
+
+.jd-paginacion { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem; margin: .8rem 0; color: #334155; font-size: .88rem; }
+.jd-paginacion div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.jd-paginacion button { min-height: 44px; padding: .45rem .65rem; border: 1px solid #afc2db; border-radius: .55rem; color: #1f3b58; background: white; font: inherit; cursor: pointer; }
+.jd-paginacion button:disabled { opacity: .55; cursor: default; }

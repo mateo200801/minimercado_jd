@@ -1,5 +1,6 @@
 
 import API_URL, { apiFetch } from '../config/api';
+import Paginacion from '../components/Paginacion';
 import { useState, useEffect, useCallback } from 'react';
 
 const obtenerFechaHoy = () => {
@@ -189,6 +190,8 @@ export default function HistorialVentas() {
     Number(sesion?.usuario?.id_rol) === 1 ||
     sesion?.usuario?.rol === 'ADMIN';
   const [ventas, setVentas] = useState([]);
+  const [pagina, setPagina] = useState(1);
+  const [paginacion, setPaginacion] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [ventaSeleccionada, setVentaSeleccionada] = useState(null);
   const [fechaFiltro, setFechaFiltro] = useState('');
@@ -206,19 +209,16 @@ export default function HistorialVentas() {
     }, 3500);
   }, []);
 
-  const cargarVentas = useCallback(async (idMantener = null) => {
+  const cargarVentas = useCallback(async (idMantener = null, signal) => {
     setCargando(true);
 
     try {
-      const url = fechaFiltro
-        ? `${API_URL}/api/ventas?fecha=${encodeURIComponent(fechaFiltro)}`
-        : `${API_URL}/api/ventas`;
-
-      const res = await apiFetch(url, {
-    headers: {
-        Authorization: `Bearer ${token}`
-    }
-});
+      const params = new URLSearchParams({ pagina: String(pagina), q: busqueda.trim() });
+      if (fechaFiltro) params.set('fecha', fechaFiltro);
+      if (metodoFiltro !== 'Todos') params.set('metodo', metodoFiltro);
+      const res = await apiFetch(`${API_URL}/api/ventas?${params}`, {
+        headers: { Authorization: `Bearer ${token}` }, signal
+      });
       const data = await res.json();
 
       if (!res.ok || !data.success) {
@@ -227,8 +227,10 @@ export default function HistorialVentas() {
         );
       }
 
+      if (signal?.aborted) return;
       const lista = Array.isArray(data.ventas) ? data.ventas : [];
       setVentas(lista);
+      setPaginacion(data.paginacion);
 
       setVentaSeleccionada((anterior) => {
         const idSeleccionado = idMantener ?? anterior?.idVenta;
@@ -238,42 +240,25 @@ export default function HistorialVentas() {
         return ventaEncontrada || lista[0] || null;
       });
     } catch (error) {
+      if (signal?.aborted) return;
+      setVentas([]);
+      setPaginacion(null);
+      setVentaSeleccionada(null);
       console.error('Error al cargar historial:', error);
       mostrarMensaje(error.message || 'Error de conexión al cargar las ventas.', 'error');
     } finally {
-      setCargando(false);
+      if (!signal?.aborted) setCargando(false);
     }
-  }, [fechaFiltro, mostrarMensaje, token]);
+  }, [busqueda, fechaFiltro, metodoFiltro, mostrarMensaje, pagina, token]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      cargarVentas(null);
-    }, 0);
-
-    return () => window.clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => cargarVentas(null, controller.signal), 180);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [cargarVentas]);
-
-  const ventasFiltradas = ventas.filter(v => {
-    const coincideMetodo =
-      metodoFiltro === 'Todos' || v.metodo === metodoFiltro;
-
-    if (!coincideMetodo) return false;
-
-    const texto = busqueda.toLowerCase().trim();
-    if (!texto) return true;
-
-    const folio = String(v.idVenta || '').toLowerCase();
-    const factura = String(v.numero_factura || '').toLowerCase();
-    const cajero = String(v.cajero || v.nombre_cajero || '').toLowerCase();
-    const metodo = String(v.metodo || '').toLowerCase();
-
-    return (
-      folio.includes(texto) ||
-      factura.includes(texto) ||
-      cajero.includes(texto) ||
-      metodo.includes(texto)
-    );
-  });
 
   const cancelarVentaActual = async () => {
     if (!ventaSeleccionada || cancelando) return;
@@ -429,12 +414,12 @@ export default function HistorialVentas() {
             <input
               type="date"
               value={fechaFiltro}
-              onChange={e => setFechaFiltro(e.target.value)}
+              onChange={e => { setFechaFiltro(e.target.value); setPagina(1); }}
               style={{ ...estilos.campo, flex: 1 }}
             />
             <button
               type="button"
-              onClick={() => setFechaFiltro(obtenerFechaHoy())}
+              onClick={() => { setFechaFiltro(obtenerFechaHoy()); setPagina(1); }}
               style={{
                 ...estilos.boton,
                 padding: '10px 12px',
@@ -447,7 +432,7 @@ export default function HistorialVentas() {
             </button>
             <button
               type="button"
-              onClick={() => setFechaFiltro('')}
+              onClick={() => { setFechaFiltro(''); setPagina(1); }}
               style={{
                 ...estilos.boton,
                 padding: '10px 12px',
@@ -465,7 +450,7 @@ export default function HistorialVentas() {
           <label style={estilos.etiqueta}>Método de pago</label>
           <select
             value={metodoFiltro}
-            onChange={e => setMetodoFiltro(e.target.value)}
+            onChange={e => { setMetodoFiltro(e.target.value); setPagina(1); }}
             style={estilos.campo}
           >
             <option value="Todos">Todos los métodos</option>
@@ -481,7 +466,8 @@ export default function HistorialVentas() {
             type="text"
             placeholder="Escribe un folio, factura o nombre..."
             value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
+            maxLength={150}
+            onChange={e => { setBusqueda(e.target.value); setPagina(1); }}
             style={estilos.campo}
           />
         </div>
@@ -496,18 +482,9 @@ export default function HistorialVentas() {
           <strong style={{ fontSize: '13px', color: '#334155' }}>
             {fechaFiltro ? 'Tickets del día' : 'Todos los tickets'}
           </strong>
-          <span style={{
-            background: '#eff6ff',
-            color: '#2563eb',
-            padding: '4px 9px',
-            borderRadius: '20px',
-            fontSize: '12px',
-            fontWeight: '700'
-          }}>
-            {ventasFiltradas.length} registros
-          </span>
         </div>
 
+        <Paginacion datos={paginacion} etiqueta="ventas" cargando={cargando} onPagina={setPagina} />
         <div style={estilos.tablaContenedor}>
           <table style={estilos.tabla}>
             <thead style={estilos.encabezadoTabla}>
@@ -526,14 +503,14 @@ export default function HistorialVentas() {
                     Cargando ventas...
                   </td>
                 </tr>
-              ) : ventasFiltradas.length === 0 ? (
+              ) : ventas.length === 0 ? (
                 <tr>
                   <td colSpan="4" style={{ padding: '25px', textAlign: 'center', color: '#94a3b8' }}>
                     No hay tickets para esta búsqueda.
                   </td>
                 </tr>
               ) : (
-                ventasFiltradas.map(v => {
+                ventas.map(v => {
                   const seleccionado =
                     String(ventaSeleccionada?.idVenta) === String(v.idVenta);
 

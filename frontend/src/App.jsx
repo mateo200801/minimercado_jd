@@ -110,7 +110,7 @@ export default function App() {
 
     const revisarInventario = async () => {
       try {
-        const respuesta = await apiFetch(`${API_URL}/api/productos`, {
+        const respuesta = await apiFetch(`${API_URL}/api/productos?vista=alertas`, {
           headers: {
             Authorization: `Bearer ${sesionActiva.token}`
           }

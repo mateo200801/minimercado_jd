@@ -2,6 +2,7 @@
 import API_URL, { apiFetch } from '../config/api';
 import { useState, useEffect } from 'react';
 import './Inventario.css';
+import Paginacion from '../components/Paginacion';
 import Notificaciones from '../components/Notificaciones';
 
 const obtenerHeadersAuth = () => {
@@ -22,6 +23,10 @@ export default function Inventario() {
     const esAdmin = sesion.usuario.rol.toUpperCase() === 'ADMIN';
 
     const [productos, setProductos] = useState([]);
+    const [pagina, setPagina] = useState(1);
+    const [paginacion, setPaginacion] = useState(null);
+    const [revision, setRevision] = useState(0);
+    const [cargando, setCargando] = useState(false);
     const [categorias, setCategorias] = useState([]);
     const [nuevaCategoria, setNuevaCategoria] = useState('');
     const [guardandoCategoria, setGuardandoCategoria] = useState(false);
@@ -63,48 +68,47 @@ export default function Inventario() {
         }).format(Number(valor) || 0);
     };
 
-   // Cargar productos y categorías
-const cargarDatos = () => {
-    const headersAuth = obtenerHeadersAuth();
-
-    apiFetch(`${API_URL}/api/productos`, {
-        headers: headersAuth
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                setProductos(data.productos);
-            }
-        })
-        .catch(err => console.error(err));
-
-    apiFetch(`${API_URL}/api/categorias`, {
-        headers: headersAuth
-    })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                setCategorias(data.categorias);
-            }
-        })
-        .catch(err => console.error(err));
-};
+    const cargarDatos = () => setRevision(actual => actual + 1);
 
     useEffect(() => {
-        cargarDatos();
+        const controller = new AbortController();
+        apiFetch(`${API_URL}/api/categorias`, { headers: obtenerHeadersAuth(), signal: controller.signal })
+            .then(res => res.json())
+            .then(data => { if (!controller.signal.aborted && data.success) setCategorias(data.categorias); })
+            .catch(err => { if (!controller.signal.aborted) console.error(err); });
+        return () => controller.abort();
     }, []);
 
-    // Ordenar productos alfabéticamente de la A a la Z
-    const productosFiltrados = productos
-        .filter(p =>
-            p.descripcion.toLowerCase().includes(busqueda.toLowerCase()) ||
-            String(p.codigo_barras).includes(busqueda)
-        )
-        .sort((a, b) =>
-            a.descripcion.localeCompare(b.descripcion, 'es', {
-                sensitivity: 'base'
-            })
-        );
+    useEffect(() => {
+        const controller = new AbortController();
+        const timer = window.setTimeout(async () => {
+            setCargando(true);
+            try {
+                const params = new URLSearchParams({ pagina: String(pagina), q: busqueda.trim() });
+                const res = await apiFetch(`${API_URL}/api/productos?${params}`, {
+                    headers: obtenerHeadersAuth(), signal: controller.signal
+                });
+                const data = await res.json();
+                if (controller.signal.aborted) return;
+                if (!res.ok || !data.success) throw new Error(data.message || 'No se pudo cargar el inventario.');
+                setProductos(data.productos);
+                setPaginacion(data.paginacion);
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setMensaje(error.message);
+                    setTipoNotificacion('error');
+                    setProductos([]);
+                    setPaginacion(null);
+                }
+            } finally {
+                if (!controller.signal.aborted) setCargando(false);
+            }
+        }, 180);
+        return () => {
+            window.clearTimeout(timer);
+            controller.abort();
+        };
+    }, [busqueda, pagina, revision]);
 
     // Valores iniciales del formulario
     const formularioVacio = {
@@ -680,7 +684,8 @@ const cargarDatos = () => {
                     type="text"
                     placeholder="🔍 Buscar producto por nombre o código..."
                     value={busqueda}
-                    onChange={e => setBusqueda(e.target.value)}
+                    maxLength={150}
+                    onChange={e => { setBusqueda(e.target.value); setPagina(1); }}
                 />
 
                 {esAdmin && (
@@ -702,6 +707,7 @@ const cargarDatos = () => {
                 <button type="submit" disabled={guardandoCategoria || !nuevaCategoria.trim()} className="inv-btn-nuevo">Crear categoría</button>
             </form>}
 
+            <Paginacion datos={paginacion} etiqueta="productos" cargando={cargando} onPagina={setPagina} />
             <div className="inv-contenedor-tabla">
 
                 <table>
@@ -721,7 +727,7 @@ const cargarDatos = () => {
                     </thead>
 
                     <tbody>
-                        {productosFiltrados.map(p => {
+                        {productos.map(p => {
 
                             const valorStock = Number(p.stock_actual ?? 0);
                             const minimoStock = Number(p.stock_minimo ?? 5);
@@ -785,7 +791,7 @@ const cargarDatos = () => {
                             );
                         })}
 
-                        {productosFiltrados.length === 0 && (
+                        {productos.length === 0 && (
                             <tr>
                                 <td
                                     colSpan={esAdmin ? 5 : 4}

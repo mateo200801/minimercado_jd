@@ -1,5 +1,6 @@
 
 const db = require('../config/db');
+const { paginaValida, datosPagina } = require('../services/paginacion');
 
 const STOCK_MAXIMO = 2147483647;
 
@@ -99,19 +100,32 @@ const obtenerProductos = async (req, res, next) => {
     try {
         const idNegocio = Number(req.usuario.id_negocio);
 
-        const [rows] = await db.query(
-            `SELECT *
-             FROM productos
-             WHERE id_negocio = ?
-               AND activo = 1
-             ORDER BY descripcion ASC`,
-            [idNegocio]
-        );
+        // POS utiliza el catálogo completo. Inventario solicita una página explícita.
+        const { pagina, q = '', vista } = req.query;
+        const solicitada = pagina === undefined ? null : paginaValida(pagina);
+        if (solicitada === 0 || typeof q !== 'string' || q.length > 150) {
+            return res.status(400).json({ success: false, message: 'La página o el filtro no son válidos.' });
+        }
 
-        res.json({
-            success: true,
-            productos: rows
-        });
+        const parametros = [idNegocio];
+        let desde = 'FROM productos WHERE id_negocio = ? AND activo = 1';
+        const texto = q.trim();
+        if (texto) {
+            desde += ' AND (LOCATE(?, descripcion) > 0 OR LOCATE(?, codigo_barras) > 0)';
+            parametros.push(texto, texto);
+        }
+        let paginacion;
+        if (solicitada) {
+            const [[{ total }]] = await db.execute('SELECT COUNT(*) AS total ' + desde, parametros);
+            paginacion = datosPagina(total, solicitada);
+        }
+        const orden = ' ORDER BY descripcion ASC, id_producto ASC';
+        const campos = vista === 'alertas'
+            ? 'id_producto, stock_actual, IF(stock_actual = 0, descripcion, NULL) AS descripcion'
+            : '*';
+        const [productos] = await db.execute('SELECT ' + campos + ' ' + desde + orden + (paginacion ? ' LIMIT ? OFFSET ?' : ''),
+            paginacion ? [...parametros, paginacion.limite, paginacion.offset] : parametros);
+        res.json({ success: true, productos, paginacion });
     } catch (error) {
         next(error);
     }
