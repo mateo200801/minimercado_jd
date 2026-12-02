@@ -20,7 +20,7 @@ export default function RecuperarVendedor({ onVolverLogin }) {
         const form = new FormData(event.currentTarget);
         const slug = String(form.get('negocio')).trim();
         const usuario = String(form.get('vendedor')).trim();
-        const codigo = String(form.get('codigo')).trim();
+        const codigo = String(form.get('codigo')).replace(/[\s-]/g, '').toUpperCase();
         setBusy(true);
         try {
             const response = await fetch(API_URL + '/api/auth/recuperar-vendedor', {
@@ -59,8 +59,8 @@ export default function RecuperarVendedor({ onVolverLogin }) {
             </div>
             <div className="jd-access-field">
                 <label htmlFor="recuperacion-codigo">Código temporal</label>
-                <input id="recuperacion-codigo" name="codigo" maxLength={2048}
-                    autoComplete="off" autoCapitalize="none" spellCheck={false} required />
+                <input id="recuperacion-codigo" name="codigo" maxLength={64} placeholder="ABCD-EFGH"
+                    autoComplete="off" autoCapitalize="characters" spellCheck={false} required />
             </div>
             <CampoContrasena id="recuperacion-clave" label="Nueva contraseña" nuevo value={contrasena}
                 onChange={event => setContrasena(event.target.value)} />

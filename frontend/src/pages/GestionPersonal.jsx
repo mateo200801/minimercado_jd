@@ -373,9 +373,9 @@ export default function GestionPersonal() {
                 ref={node => { if (node && !node.open) node.showModal(); }} onClose={() => setRecuperacion(null)}>
                 <h2 id="jd-recovery-title">Código de recuperación</h2>
                 <p>Entrégaselo en privado a <strong>{recuperacion.usuario}</strong> del negocio <strong>{recuperacion.slug}</strong>.
-                    Vence en {recuperacion.minutos} minutos y solo se puede usar una vez.</p>
+                    Vence en {recuperacion.minutos} minutos. Si generas otro código, este deja de funcionar.</p>
                 <label htmlFor="jd-codigo-vendedor">Código temporal</label>
-                <textarea id="jd-codigo-vendedor" rows={3} readOnly value={recuperacion.codigo} onFocus={event => event.target.select()} />
+                <input id="jd-codigo-vendedor" readOnly value={recuperacion.codigo} onFocus={event => event.target.select()} />
                 <div className="jd-recovery-actions">
                     <button type="button" onClick={async () => {
                         try {

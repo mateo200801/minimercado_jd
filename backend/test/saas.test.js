@@ -163,22 +163,25 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call(rutaCodigo, 401, { token: platform, method: 'POST' });
     await call(rutaCodigo, 403, { token: vendedor, method: 'POST' });
     await call(rutaCodigo, 404, { token: tokenB, method: 'POST' });
-    const { codigo, minutos } = await call(rutaCodigo, 200, { token: restored, method: 'POST' });
+    const { codigo: primero, minutos } = await call(rutaCodigo, 200, { token: restored, method: 'POST' });
+    assert.match(primero, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
     assert.equal(minutos, 15);
     await call('/auth/login', 200, access(a, cashier));
 
     const rutaRecuperacion = '/auth/recuperar-vendedor';
     const nueva = 'N' + randomBytes(3).toString('hex').slice(0, 5);
-    const body = { slug: a.slug, usuario: cashier, codigo, contrasena: nueva };
+    const datosRecuperacion = { slug: a.slug, usuario: cashier, codigo: primero, contrasena: nueva };
+    const [tiempo] = await db.execute('SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(3), vence) AS segundos FROM codigos_recuperacion WHERE id_negocio = ? AND id_usuario = ?', [a.id_negocio, cashierId]);
+    assert.ok(tiempo[0].segundos >= 890 && tiempo[0].segundos <= 900);
+    await db.execute('UPDATE codigos_recuperacion SET vence = UTC_TIMESTAMP(3) - INTERVAL 1 SECOND WHERE id_negocio = ? AND id_usuario = ?', [a.id_negocio, cashierId]);
+    await call(rutaRecuperacion, 400, { body: datosRecuperacion });
+    const { codigo: reemplazado } = await call(rutaCodigo, 200, { token: restored, method: 'POST' });
+    const { codigo } = await call(rutaCodigo, 200, { token: restored, method: 'POST' });
+    await call(rutaRecuperacion, 400, { body: { ...datosRecuperacion, codigo: reemplazado } });
+    const body = { ...datosRecuperacion, slug: ' ' + a.slug.toUpperCase() + ' ', usuario: cashier.toUpperCase(), codigo: ' ' + codigo.toLowerCase().replace('-', ' - ') + ' ' };
     await call(rutaRecuperacion, 400, { body: { ...body, contrasena: '1234' } });
     await call(rutaRecuperacion, 400, { body: { ...body, slug: b.slug } });
     await call(rutaRecuperacion, 400, { body: { ...body, codigo: vendedor } });
-    const { exp, iat, iss, aud, ...claims } = require('jsonwebtoken').decode(codigo);
-    assert.equal(exp - iat, 15 * 60);
-    assert.equal(iss, 'minimercado-jd');
-    assert.equal(aud, 'recuperacion-cajero');
-    const vencido = require('../src/config/security').signSession(aud, claims, '-1s');
-    await call(rutaRecuperacion, 400, { body: { ...body, codigo: vencido } });
     await call('/productos', 401, { token: codigo });
     const enviar = () => fetch(url + rutaRecuperacion, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)

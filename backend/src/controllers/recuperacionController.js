@@ -1,12 +1,29 @@
+const { createHmac, randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
-const { signSession, verifyToken, validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO } = require('../config/security');
+const { validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO } = require('../config/security');
 
-const alcance = 'recuperacion-cajero';
+const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const invalido = res => res.status(400).json({
     success: false,
-    message: 'El código no coincide, venció o ya se usó. Pide uno nuevo al administrador del negocio.'
+    message: 'No pudimos validar el código. Revisa el identificador y el usuario. Si generaron otro código o pasó el tiempo, pide uno nuevo.'
 });
+
+const cuentasConCodigo = `
+    usuarios u
+    JOIN negocios n ON n.id_negocio = u.id_negocio
+    JOIN codigos_recuperacion r ON r.id_negocio = u.id_negocio AND r.id_usuario = u.id_usuario
+`;
+const codigoVigente = `
+    n.slug = ? AND u.usuario = ? AND r.codigo_hash = ?
+    AND r.vence > UTC_TIMESTAMP(3)
+    AND u.version_sesion = r.version_usuario AND n.version_sesion = r.version_negocio
+    AND u.id_rol = 2 AND u.activo = 1 AND n.estado = 'Activo'
+`;
+
+function huella(codigo) {
+    return createHmac('sha256', process.env.JWT_SECRET).update('recuperacion-cajero:' + codigo).digest();
+}
 
 async function emitirCodigo(req, res) {
     const id = Number(req.params.id);
@@ -14,53 +31,55 @@ async function emitirCodigo(req, res) {
         return res.status(400).json({ success: false, message: 'El vendedor no es válido.' });
     }
 
+    const negocio = req.usuario.id_negocio;
     const [[cuenta]] = await db.execute(`
-        SELECT u.id_usuario, u.usuario, u.version_sesion, n.slug, n.version_sesion AS version_negocio
+        SELECT u.usuario, u.version_sesion, n.slug, n.version_sesion AS version_negocio
         FROM usuarios u JOIN negocios n ON n.id_negocio = u.id_negocio
         WHERE u.id_negocio = ? AND u.id_usuario = ? AND u.id_rol = 2 AND u.activo = 1 AND n.estado = 'Activo'
-    `, [req.usuario.id_negocio, id]);
+    `, [negocio, id]);
     if (!cuenta) {
         return res.status(404).json({ success: false, message: 'No se encontró un vendedor activo.' });
     }
 
-    const codigo = signSession(alcance, {
-        vendedor: id, negocio: req.usuario.id_negocio, versionUsuario: cuenta.version_sesion,
-        versionNegocio: cuenta.version_negocio, slug: cuenta.slug, usuario: cuenta.usuario
-    }, '15m');
-    res.json({ success: true, codigo, slug: cuenta.slug, usuario: cuenta.usuario, minutos: 15 });
+    const codigo = Array.from(randomBytes(8), byte => alfabeto[byte % alfabeto.length]).join('');
+    const hash = huella(codigo);
+    await db.execute(`
+        INSERT INTO codigos_recuperacion (id_negocio, id_usuario, codigo_hash, version_usuario, version_negocio, vence)
+        VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3) + INTERVAL 15 MINUTE)
+        ON DUPLICATE KEY UPDATE codigo_hash = ?, version_usuario = ?, version_negocio = ?,
+            vence = UTC_TIMESTAMP(3) + INTERVAL 15 MINUTE
+    `, [negocio, id, hash, cuenta.version_sesion, cuenta.version_negocio, hash, cuenta.version_sesion, cuenta.version_negocio]);
+    res.json({ success: true, codigo: codigo.slice(0, 4) + '-' + codigo.slice(4),
+        slug: cuenta.slug, usuario: cuenta.usuario, minutos: 15 });
 }
 
 async function recuperarContrasena(req, res) {
     const { slug, usuario, codigo, contrasena } = req.body || {};
     if (typeof slug !== 'string' || !slug.trim() || slug.length > 100 ||
-        typeof usuario !== 'string' || !usuario.trim() || usuario.length > 50 ||
-        typeof codigo !== 'string' || !codigo.trim() || codigo.length > 2048) {
+        typeof usuario !== 'string' || !usuario.trim() || usuario.length > 50) {
         return invalido(res);
+    }
+
+    const limpio = typeof codigo === 'string' && codigo.length <= 64 ?
+        codigo.replace(/[\s-]/g, '').toUpperCase() : '';
+    if (limpio.length !== 8 || [...limpio].some(letra => !alfabeto.includes(letra))) {
+        return res.status(400).json({ success: false, message: 'Ingresa un código nuevo de 8 caracteres generado en Gestión de Personal.' });
     }
     if (!validBusinessPassword(contrasena)) {
         return res.status(400).json({ success: false, message: MENSAJE_CONTRASENA_NEGOCIO });
     }
 
-    let datos;
-    try {
-        datos = verifyToken(alcance, codigo.trim());
-    } catch {
-        return invalido(res);
-    }
-    if (datos.slug !== slug.trim() || datos.usuario !== usuario.trim()) return invalido(res);
+    const datos = [slug.trim(), usuario.trim(), huella(limpio)];
+    const [[vigente]] = await db.execute(
+        `SELECT 1 AS vigente FROM ${cuentasConCodigo} WHERE ${codigoVigente} LIMIT 1`, datos);
+    if (!vigente) return invalido(res);
 
     const hash = await bcrypt.hash(contrasena, 12);
-    if (datos.exp <= Math.floor(Date.now() / 1000)) return invalido(res);
-
     const [resultado] = await db.execute(`
-        UPDATE usuarios u JOIN negocios n ON n.id_negocio = u.id_negocio
+        UPDATE ${cuentasConCodigo}
         SET u.contrasena = ?, u.version_sesion = u.version_sesion + 1
-        WHERE u.id_usuario = ? AND u.id_negocio = ? AND u.version_sesion = ?
-          AND n.version_sesion = ? AND n.estado = 'Activo'
-          AND BINARY u.usuario = ? AND BINARY n.slug = ?
-          AND u.id_rol = 2 AND u.activo = 1
-    `, [hash, datos.vendedor, datos.negocio, datos.versionUsuario, datos.versionNegocio, datos.usuario, datos.slug]);
-
+        WHERE ${codigoVigente}
+    `, [hash, ...datos]);
     if (resultado.affectedRows !== 1) return invalido(res);
     res.json({ success: true, message: 'Contraseña actualizada. Ya puedes iniciar sesión.' });
 }

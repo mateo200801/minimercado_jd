@@ -102,8 +102,8 @@
 
 .jd-recovery-dialog { margin: auto; width: min(calc(100% - 2rem), 30rem); max-height: 90dvh; padding: 1.25rem; border: 1px solid #dce5ef; border-radius: .95rem; color: #102542; }
 .jd-recovery-dialog::backdrop { background: rgb(15 23 42 / 65%); }
-.jd-recovery-dialog :is(h2,p,textarea) { margin-bottom: .75rem; }
+.jd-recovery-dialog :is(h2,p,input) { margin-bottom: .75rem; }
 .jd-recovery-dialog label { display: block; margin-bottom: .4rem; font-weight: 650; }
-.jd-recovery-dialog textarea { width: 100%; padding: .55rem; border-radius: .55rem; border: 1px solid #aebdd0; overflow-wrap: anywhere; }
+.jd-recovery-dialog input { width: 100%; padding: .65rem; border-radius: .55rem; border: 1px solid #aebdd0; font: 700 1.2rem/1.4 monospace; letter-spacing: .12em; }
 .jd-recovery-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .jd-recovery-actions button, .jd-recovery-trigger { min-height: 44px; padding: .5rem .8rem; border: 1px solid #afc2db; border-radius: .62rem; background: #edf4ff; color: #1b467a; font: inherit; font-weight: 700; cursor: pointer; }
