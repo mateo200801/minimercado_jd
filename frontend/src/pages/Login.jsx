@@ -5,43 +5,61 @@ import { prepararSesionNegocio } from '../utils/sesionAcceso';
 
 const CLAVE_NEGOCIO_RECORDADO = 'jd_acceso_negocio_recordado';
 
-function leerNegocioRecordado() {
+function leerNegociosPorUsuario() {
     try {
-        const acceso = JSON.parse(localStorage.getItem(CLAVE_NEGOCIO_RECORDADO));
-        if (typeof acceso?.slug === 'string' && acceso.slug && typeof acceso.usuario === 'string' && acceso.usuario) {
-            return acceso;
+        const datos = JSON.parse(localStorage.getItem(CLAVE_NEGOCIO_RECORDADO));
+        if (Array.isArray(datos)) return new Map(datos);
+        if (typeof datos?.slug === 'string' && typeof datos.usuario === 'string') {
+            return new Map([[datos.usuario, datos.slug]]);
         }
     } catch { /* El navegador puede bloquear el almacenamiento. */ }
-    return null;
+    return new Map();
 }
 
-function guardarNegocioRecordado(acceso) {
+function asociarNegocio(usuario, slug) {
     try {
-        if (acceso) localStorage.setItem(CLAVE_NEGOCIO_RECORDADO, JSON.stringify(acceso));
-        else localStorage.removeItem(CLAVE_NEGOCIO_RECORDADO);
+        const negocios = leerNegociosPorUsuario();
+        const anterior = negocios.get(usuario);
+        // Si un mismo usuario existe en dos negocios, el gestor no permite distinguirlos.
+        negocios.set(usuario, anterior === undefined || anterior === slug ? slug : null);
+        localStorage.setItem(CLAVE_NEGOCIO_RECORDADO, JSON.stringify([...negocios]));
     } catch { /* El acceso funciona aunque el almacenamiento esté bloqueado. */ }
 }
 
 export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
     const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
-    const [negocioRecordado, setNegocioRecordado] = useState(leerNegocioRecordado);
-    const [recordar, setRecordar] = useState(Boolean(negocioRecordado));
-    const identificador = useRef(null);
+    const identificadorAutocompletado = useRef('');
 
-    const completarIdentificador = event => {
-        if (!negocioRecordado || !['username', 'password'].includes(event.target.name)) return;
-        const { elements } = event.currentTarget;
-        const usuario = elements.namedItem('username').value.trim().toLowerCase();
-        const campo = identificador.current;
-        if (campo && !campo.value && usuario === negocioRecordado.usuario && elements.namedItem('password').value) {
-            campo.value = negocioRecordado.slug;
+    const completarIdentificador = (form, reemplazoDelNavegador) => {
+        const identificador = form.elements.namedItem('jd-business-code');
+        const usuario = form.elements.namedItem('username');
+        const contrasena = form.elements.namedItem('password');
+        if (identificador.value && identificador.value !== identificadorAutocompletado.current) return;
+
+        const slug = leerNegociosPorUsuario().get(usuario.value.trim().toLowerCase());
+        if (identificadorAutocompletado.current && slug !== identificadorAutocompletado.current) {
+            identificador.value = '';
+            identificadorAutocompletado.current = '';
         }
+        if (typeof slug === 'string' && slug && contrasena.value &&
+            (reemplazoDelNavegador || usuario.matches(':autofill') || contrasena.matches(':autofill'))) {
+            identificador.value = slug;
+            identificadorAutocompletado.current = slug;
+        }
+    };
+
+    const alEditarAcceso = event => {
+        if (event.target.name === 'jd-business-code') identificadorAutocompletado.current = '';
+        if (event.target.name !== 'username' && event.target.name !== 'password') return;
+        const { inputType } = event.nativeEvent;
+        completarIdentificador(event.currentTarget, !inputType || inputType === 'insertReplacementText');
     };
 
     const handleSubmit = async event => {
         event.preventDefault();
         if (cargando) return;
+        completarIdentificador(event.currentTarget, false);
         const datos = new FormData(event.currentTarget);
         const slug = String(datos.get('jd-business-code') || '').trim();
         const usuario = String(datos.get('username') || '').trim();
@@ -70,7 +88,7 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
             }
             const sesion = prepararSesionNegocio({ token, negocio, usuario: cuenta });
             localStorage.setItem('sesion_pos', JSON.stringify(sesion));
-            if (recordar) guardarNegocioRecordado({ slug: negocio.slug, usuario: usuario.toLowerCase() });
+            asociarNegocio(usuario.toLowerCase(), negocio.slug);
             onLogin(sesion);
         } catch {
             setError('No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.');
@@ -80,19 +98,15 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
     };
 
     return (
-        <Acceso error={error} busy={cargando} onSubmit={handleSubmit} onInput={completarIdentificador} footer={<>
+        <Acceso error={error} busy={cargando} onSubmit={handleSubmit} onInput={alEditarAcceso} footer={<>
             {onIrRegistro && <button className="jd-access-link" type="button" onClick={onIrRegistro}>Registrar mi negocio</button>}
             <a href="/plataforma">Acceso de plataforma</a>
         </>}>
             <div className="jd-access-field">
                 <label htmlFor="slug">Identificador del negocio</label>
-                <input ref={identificador} id="slug" name="jd-business-code" readOnly
+                <input id="slug" name="jd-business-code" readOnly
                     placeholder="Ej. minimercado-jd" autoComplete="off" autoCapitalize="none" spellCheck={false}
                     maxLength={100} required />
-                {negocioRecordado && <button type="button" className="jd-access-link jd-access-negocio-recordado"
-                    onClick={() => { identificador.current.value = negocioRecordado.slug; }}>
-                    Usar {negocioRecordado.slug}
-                </button>}
             </div>
             <div className="jd-access-field">
                 <label htmlFor="usuario">Nombre de usuario</label>
@@ -100,16 +114,6 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
                     placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={50} required />
             </div>
             <CampoContrasena id="password" />
-            <label className="jd-access-recordar">
-                <input type="checkbox" checked={recordar} disabled={cargando} onChange={event => {
-                    setRecordar(event.target.checked);
-                    if (!event.target.checked) {
-                        guardarNegocioRecordado(null);
-                        setNegocioRecordado(null);
-                    }
-                }} />
-                Recordar el identificador del negocio en este dispositivo
-            </label>
             <button type="button" className="jd-access-link" disabled={cargando} onClick={onRecuperar}>Olvidé mi contraseña</button>
         </Acceso>
     );

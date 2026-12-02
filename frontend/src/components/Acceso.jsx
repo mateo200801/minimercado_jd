@@ -34,7 +34,7 @@ export default function Acceso({ plataforma = false, registro = false, recuperac
         if (!login) return;
 
         const limpiar = () => {
-            for (const input of formRef.current?.querySelectorAll('input:not([type="checkbox"])') || []) {
+            for (const input of formRef.current?.querySelectorAll('input') || []) {
                 input.value = '';
                 input.readOnly = input !== document.activeElement;
             }
