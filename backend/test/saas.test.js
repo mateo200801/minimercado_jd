@@ -158,6 +158,26 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     assert.equal(Number(paid.cambio), 1000);
     assert.equal(await stock(restored), 3);
 
+    const cambiarFechaVenta = (venta, fecha) => db.execute(
+        'UPDATE ventas SET fecha_hora = ? WHERE id_negocio = ? AND id_venta = ?',
+        [fecha, a.id_negocio, venta.idVenta]);
+    await cambiarFechaVenta(ticket, '2026-01-10 00:00:00');
+    await cambiarFechaVenta(paid, '2026-01-11 23:59:59');
+    const filtrarVentas = filtro => call('/ventas?' + filtro, 200, { token: restored });
+    const periodo = await filtrarVentas('fechaInicio=2026-01-10&fechaFin=2026-01-11&pagina=1');
+    assert.deepEqual(periodo.ventas.map(v => v.idVenta), [paid.idVenta, ticket.idVenta]);
+    assert.equal(periodo.paginacion.total, 2);
+    for (const filtro of ['fechaInicio=2026-01-11', 'fecha=2026-01-11',
+        'fechaInicio=2026-01-10&fechaFin=2026-01-11&metodo=Efectivo']) {
+        assert.deepEqual((await filtrarVentas(filtro)).ventas.map(v => v.idVenta), [paid.idVenta]);
+    }
+    assert.deepEqual((await filtrarVentas('fechaFin=2026-01-10')).ventas.map(v => v.idVenta), [ticket.idVenta]);
+    assert.equal((await filtrarVentas('fechaInicio=2026-01-12&fechaFin=2026-01-12')).paginacion.total, 0);
+    assert.equal((await call('/ventas?fechaInicio=2026-01-10&fechaFin=2026-01-11', 200,
+        { token: tokenB })).paginacion.total, 0);
+    await call('/ventas?fechaInicio=2026-01-11&fechaFin=2026-01-10', 400, { token: restored });
+    await call('/ventas?fechaFin=2026-02-30', 400, { token: restored });
+
     const vendedor = (await call('/auth/login', 200, access(a, cashier))).token;
     const rutaCodigo = '/usuarios/' + cashierId + '/recuperacion';
     await call(rutaCodigo, 401, { method: 'POST' });

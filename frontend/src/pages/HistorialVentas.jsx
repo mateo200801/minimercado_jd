@@ -194,7 +194,9 @@ export default function HistorialVentas() {
   const [paginacion, setPaginacion] = useState(null);
   const [busqueda, setBusqueda] = useState('');
   const [ventaSeleccionada, setVentaSeleccionada] = useState(null);
-  const [fechaFiltro, setFechaFiltro] = useState('');
+  const [{ inicio, fin }, setRango] = useState({ inicio: '', fin: '' });
+  const [fechaInicio, setFechaInicio] = useState('');
+  const [fechaFin, setFechaFin] = useState('');
   const [metodoFiltro, setMetodoFiltro] = useState('Todos');
   const [cargando, setCargando] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
@@ -214,7 +216,8 @@ export default function HistorialVentas() {
 
     try {
       const params = new URLSearchParams({ pagina: String(pagina), q: busqueda.trim() });
-      if (fechaFiltro) params.set('fecha', fechaFiltro);
+      if (inicio) params.set('fechaInicio', inicio);
+      if (fin) params.set('fechaFin', fin);
       if (metodoFiltro !== 'Todos') params.set('metodo', metodoFiltro);
       const res = await apiFetch(`${API_URL}/api/ventas?${params}`, {
         headers: { Authorization: `Bearer ${token}` }, signal
@@ -249,7 +252,7 @@ export default function HistorialVentas() {
     } finally {
       if (!signal?.aborted) setCargando(false);
     }
-  }, [busqueda, fechaFiltro, metodoFiltro, mostrarMensaje, pagina, token]);
+  }, [busqueda, inicio, fin, metodoFiltro, mostrarMensaje, pagina, token]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -395,6 +398,19 @@ export default function HistorialVentas() {
   };
 
   const esAnulada = esVentaAnulada(ventaSeleccionada?.estado);
+  const rangoInvalido = Boolean(fechaInicio && fechaFin && fechaInicio > fechaFin);
+  const hoy = obtenerFechaHoy();
+  const aplicarRango = (desde, hasta) => {
+    setFechaInicio(desde);
+    setFechaFin(hasta);
+    setRango({ inicio: desde, fin: hasta });
+    setPagina(1);
+  };
+  const formatoFecha = fecha => formatearFechaColombia(`${fecha} 00:00:00`);
+  let rangoConsultado = 'Todas las fechas';
+  if (inicio && fin) rangoConsultado = inicio === fin ? formatoFecha(inicio) : `${formatoFecha(inicio)} al ${formatoFecha(fin)}`;
+  else if (inicio) rangoConsultado = `Desde el ${formatoFecha(inicio)}`;
+  else if (fin) rangoConsultado = `Hasta el ${formatoFecha(fin)}`;
 
   return (
     <div className="historial-venta" style={estilos.contenedor}>
@@ -408,43 +424,56 @@ export default function HistorialVentas() {
           </div>
         </div>
 
-        <div style={{ marginBottom: '15px' }}>
-          <label style={estilos.etiqueta}>Consultar ventas por fecha</label>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              type="date"
-              value={fechaFiltro}
-              onChange={e => { setFechaFiltro(e.target.value); setPagina(1); }}
-              style={{ ...estilos.campo, flex: 1 }}
-            />
+        <form style={{ marginBottom: '15px' }} onSubmit={event => {
+          event.preventDefault();
+          if (!rangoInvalido) aplicarRango(fechaInicio, fechaFin);
+        }}>
+          <div className="historial-rango">
+            <label style={estilos.etiqueta}>
+              Desde
+              <input type="date" value={fechaInicio} onChange={event => setFechaInicio(event.target.value)}
+                aria-invalid={rangoInvalido} aria-describedby={rangoInvalido ? 'historial-rango-error' : undefined}
+                style={estilos.campo} />
+            </label>
+            <label style={estilos.etiqueta}>
+              Hasta
+              <input type="date" value={fechaFin} onChange={event => setFechaFin(event.target.value)}
+                aria-invalid={rangoInvalido} aria-describedby={rangoInvalido ? 'historial-rango-error' : undefined}
+                style={estilos.campo} />
+            </label>
+          </div>
+          {rangoInvalido && <p id="historial-rango-error" role="alert" style={{ color: '#b91c1c', fontSize: '13px' }}>
+            La fecha «Hasta» debe ser igual o posterior a «Desde».
+          </p>}
+          <div className="historial-rango-acciones">
+            <button type="submit" disabled={rangoInvalido}
+              style={{ ...estilos.boton, background: '#1e3a5f', color: '#fff' }}>
+              Aplicar fechas
+            </button>
             <button
               type="button"
-              onClick={() => { setFechaFiltro(obtenerFechaHoy()); setPagina(1); }}
+              onClick={() => aplicarRango(hoy, hoy)}
               style={{
                 ...estilos.boton,
-                padding: '10px 12px',
-                background: fechaFiltro === obtenerFechaHoy() ? '#1e3a5f' : '#e2e8f0',
-                color: fechaFiltro === obtenerFechaHoy() ? '#fff' : '#334155',
-                whiteSpace: 'nowrap'
+                background: '#e2e8f0',
+                color: '#334155'
               }}
             >
               Hoy
             </button>
             <button
               type="button"
-              onClick={() => { setFechaFiltro(''); setPagina(1); }}
+              onClick={() => aplicarRango('', '')}
               style={{
                 ...estilos.boton,
-                padding: '10px 12px',
-                background: fechaFiltro === '' ? '#1e3a5f' : '#e2e8f0',
-                color: fechaFiltro === '' ? '#fff' : '#334155',
-                whiteSpace: 'nowrap'
+                background: '#e2e8f0',
+                color: '#334155'
               }}
             >
-              Todas
+              Todas las fechas
             </button>
           </div>
-        </div>
+        </form>
 
         <div style={{ marginBottom: '15px' }}>
           <label style={estilos.etiqueta}>Método de pago</label>
@@ -480,7 +509,7 @@ export default function HistorialVentas() {
           marginBottom: '9px'
         }}>
           <strong style={{ fontSize: '13px', color: '#334155' }}>
-            {fechaFiltro ? 'Tickets del día' : 'Todos los tickets'}
+            {rangoConsultado}
           </strong>
         </div>
 
@@ -566,10 +595,7 @@ export default function HistorialVentas() {
           fontSize: '12px',
           color: '#64748b'
         }}>
-          <div>Fecha consultada: <strong>{fechaFiltro || 'Todas las fechas'}</strong></div>
-          <div style={{ marginTop: '5px' }}>
-            Los tickets anulados se muestran en color rojo.
-          </div>
+          Los tickets anulados se muestran en color rojo.
         </div>
       </section>
 

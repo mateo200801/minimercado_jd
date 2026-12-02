@@ -565,16 +565,22 @@ const registrarVenta = async (req, res, next) => {
 const obtenerVentas = async (req, res, next) => {
     try {
         const idNegocio = obtenerIdNegocio(req);
-        const { fecha, metodo, pagina, q = '' } = req.query;
+        const { fecha, fechaInicio, fechaFin, metodo, pagina, q = '' } = req.query;
         const solicitada = paginaValida(pagina);
         if (!solicitada || typeof q !== 'string' || q.length > 150) {
             return res.status(400).json({ success: false, message: 'La página o el filtro no son válidos.' });
         }
 
-        if (fecha && !validarFecha(fecha)) {
+        // Conserva el filtro de un día para los clientes que envían `fecha`.
+        const fechaUnica = fecha === '' ? undefined : fecha;
+        const inicio = fechaInicio ?? fechaUnica;
+        const fin = fechaFin ?? fechaUnica;
+        if ((inicio !== undefined && !validarFecha(inicio)) ||
+            (fin !== undefined && !validarFecha(fin)) ||
+            (inicio && fin && inicio > fin)) {
             return res.status(400).json({
                 success: false,
-                message: 'La fecha indicada no es válida.'
+                message: 'El rango de fechas indicado no es válido.'
             });
         }
 
@@ -656,19 +662,13 @@ const obtenerVentas = async (req, res, next) => {
         const condiciones = [];
         const parametros = [idNegocio];
 
-        if (fecha) {
-            condiciones.push(
-                `v.fecha_hora >= ?
-                 AND v.fecha_hora < DATE_ADD(
-                    ?,
-                    INTERVAL 1 DAY
-                 )`
-            );
-
-            parametros.push(
-                `${fecha} 00:00:00`,
-                `${fecha} 00:00:00`
-            );
+        if (inicio) {
+            condiciones.push('v.fecha_hora >= ?');
+            parametros.push(`${inicio} 00:00:00`);
+        }
+        if (fin) {
+            condiciones.push('v.fecha_hora < DATE_ADD(?, INTERVAL 1 DAY)');
+            parametros.push(`${fin} 00:00:00`);
         }
 
         if (metodo) {
