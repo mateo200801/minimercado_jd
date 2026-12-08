@@ -9,6 +9,7 @@ import Register from './pages/Register';
 import RecuperarVendedor from './pages/RecuperarVendedor';
 import PuntoDeVenta from './pages/PuntoDeVenta';
 import Inventario from './pages/Inventario';
+import { nombreNegocioVisible } from './utils/nombreNegocio';
 import HistorialVentas from './pages/HistorialVentas';
 import CorteCaja from './pages/CorteCaja';
 import GestionPersonal from './pages/GestionPersonal';
@@ -487,7 +488,7 @@ export default function App() {
             <span aria-hidden="true">☰</span>
           </button>
           <div className="jd-modulo-etiqueta">
-            <strong>{sesionActiva.negocio.nombre}</strong>
+            <strong>{nombreNegocioVisible(sesionActiva.negocio)}</strong>
             <span>{modulos[vistaActual] || 'Inicio'}</span>
           </div>
         </header>

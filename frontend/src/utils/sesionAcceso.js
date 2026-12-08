@@ -1,7 +1,8 @@
 export function prepararSesionNegocio({ token, negocio, usuario }) {
     return {
         token,
-        negocio: { id_negocio: negocio.id_negocio, nombre: negocio.nombre, slug: negocio.slug },
+        negocio: { id_negocio: negocio.id_negocio, nombre: negocio.nombre,
+            sede: negocio.sede || 'Principal', slug: negocio.slug },
         usuario: {
             id_usuario: usuario.id_usuario ?? usuario.id,
             id_negocio: usuario.id_negocio ?? negocio.id_negocio,

@@ -1,6 +1,6 @@
 
 const db = require('../config/db');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes } = require('node:crypto');
 const { signSession, validBusinessPassword, MENSAJE_CONTRASENA_NEGOCIO } = require('../config/security');
 const bcrypt = require('bcryptjs');
 
@@ -26,6 +26,18 @@ const normalizarTexto = (texto) => {
         .trim()
         .replace(/[^a-z0-9]+/g, '_')
         .replace(/^_+|_+$/g, '');
+};
+
+const crearSlugLegible = (negocio, sede) => {
+    const ubicacion = sede.toLowerCase() === 'principal' ? '' : ' ' + sede;
+    return (negocio + ubicacion)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 90)
+        .replace(/-+$/g, '') || 'negocio';
 };
 
 const obtenerIdNegocio = (req) => {
@@ -117,10 +129,12 @@ const obtenerUsuarios = async (req, res, next) => {
 // Registro público de un negocio y su administrador inicial.
 const registrarNegocio = async (req, res, next) => {
     let conexion;
+    let llaveSlug;
 
     try {
         const {
             nombreNegocio,
+            sede: sedeSolicitada,
             nombrePropietario,
             usuario,
             contrasena
@@ -138,6 +152,8 @@ const registrarNegocio = async (req, res, next) => {
         }
 
         const negocio = nombreNegocio.trim();
+        const sede = sedeSolicitada === undefined ? 'Principal'
+            : typeof sedeSolicitada === 'string' ? sedeSolicitada.trim() : '';
         const propietario = nombrePropietario.trim();
         const password = contrasena;
 
@@ -145,6 +161,13 @@ const registrarNegocio = async (req, res, next) => {
             return res.status(400).json({
                 success: false,
                 message: 'El nombre del negocio debe tener entre 2 y 150 caracteres.'
+            });
+        }
+
+        if (sede.length < 2 || sede.length > 100) {
+            return res.status(400).json({
+                success: false,
+                message: 'La sede o barrio debe tener entre 2 y 100 caracteres.'
             });
         }
 
@@ -162,11 +185,7 @@ const registrarNegocio = async (req, res, next) => {
             });
         }
 
-        const baseSlug = normalizarTexto(negocio)
-            .replace(/_/g, '-')
-            .slice(0, 75) || 'negocio';
-
-        const slug = `${baseSlug}-${randomBytes(8).toString('hex')}`;
+        const baseSlug = crearSlugLegible(negocio, sede);
         const baseUsuario = usuario === undefined
             ? normalizarTexto(propietario).slice(0, 45) || 'propietario'
             : typeof usuario === 'string' ? usuario.trim() : '';
@@ -179,11 +198,24 @@ const registrarNegocio = async (req, res, next) => {
         conexion = await db.getConnection();
         await conexion.beginTransaction();
 
+        llaveSlug = 'negocio-slug:' + createHash('sha256').update(baseSlug).digest('hex').slice(0, 40);
+        const [[{ adquirido }]] = await conexion.execute('SELECT GET_LOCK(?, 10) AS adquirido', [llaveSlug]);
+        if (adquirido !== 1) throw new Error('No se pudo reservar un identificador de negocio.');
+        let slug;
+        for (let numero = 1; ; numero += 1) {
+            const candidato = numero === 1 ? baseSlug : `${baseSlug.slice(0, 95 - String(numero).length)}-${numero}`;
+            const [[{ ocupado }]] = await conexion.execute(
+                'SELECT EXISTS(SELECT 1 FROM negocios WHERE slug = ? OR slug_anterior = ?) AS ocupado', [candidato, candidato]);
+            if (!ocupado) {
+                slug = candidato;
+                break;
+            }
+        }
         const [resultadoNegocio] = await conexion.query(`
             INSERT INTO negocios
-                (nombre, slug, estado)
-            VALUES (?, ?, 'Pendiente')
-        `, [negocio, slug]);
+                (nombre, slug, sede, estado)
+            VALUES (?, ?, ?, 'Pendiente')
+        `, [negocio, slug, sede]);
 
         const idNegocio = resultadoNegocio.insertId;
 
@@ -206,6 +238,7 @@ const registrarNegocio = async (req, res, next) => {
             negocio: {
                 id_negocio: idNegocio,
                 nombre: negocio,
+                sede,
                 slug,
                 estado: 'Pendiente'
             },
@@ -226,6 +259,7 @@ const registrarNegocio = async (req, res, next) => {
 
     } finally {
         if (conexion) {
+            if (llaveSlug) await conexion.execute('SELECT RELEASE_LOCK(?)', [llaveSlug]).catch(() => {});
             conexion.release();
         }
     }
@@ -256,11 +290,11 @@ const login = async (req, res, next) => {
         }
 
         const [negocios] = await db.query(`
-            SELECT id_negocio, nombre, slug, estado, version_sesion
+            SELECT id_negocio, nombre, slug, sede, estado, version_sesion
             FROM negocios
-            WHERE slug = ?
+            WHERE slug = ? OR slug_anterior = ?
             LIMIT 1
-        `, [identificadorNegocio]);
+        `, [identificadorNegocio, identificadorNegocio]);
 
         if (negocios.length === 0) {
             return res.status(401).json({
@@ -387,6 +421,7 @@ const login = async (req, res, next) => {
             negocio: {
                 id_negocio: negocioEncontrado.id_negocio,
                 nombre: negocioEncontrado.nombre,
+                sede: negocioEncontrado.sede || 'Principal',
                 slug: negocioEncontrado.slug
             },
             usuario: {

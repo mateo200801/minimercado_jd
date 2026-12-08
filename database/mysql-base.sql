@@ -6,10 +6,13 @@ CREATE TABLE `negocios` (
   `id_negocio` int NOT NULL AUTO_INCREMENT,
   `nombre` varchar(150) NOT NULL,
   `slug` varchar(100) NOT NULL,
+  `slug_anterior` varchar(100) DEFAULT NULL,
+  `sede` varchar(100) NOT NULL DEFAULT 'Principal',
   `estado` enum('Pendiente','Activo','Suspendido') NOT NULL DEFAULT 'Pendiente',
   `fecha_registro` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_negocio`),
-  UNIQUE KEY `unico_slug` (`slug`)
+  UNIQUE KEY `unico_slug` (`slug`),
+  UNIQUE KEY `unico_slug_anterior` (`slug_anterior`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `roles` (

@@ -15,7 +15,7 @@ const cuentasConCodigo = `
     JOIN codigos_recuperacion r ON r.id_negocio = u.id_negocio AND r.id_usuario = u.id_usuario
 `;
 const codigoVigente = `
-    n.slug = ? AND u.usuario = ? AND r.codigo_hash = ?
+    (n.slug = ? OR n.slug_anterior = ?) AND u.usuario = ? AND r.codigo_hash = ?
     AND r.vence > UTC_TIMESTAMP(3)
     AND u.version_sesion = r.version_usuario AND n.version_sesion = r.version_negocio
     AND u.id_rol = 2 AND u.activo = 1 AND n.estado = 'Activo'
@@ -33,7 +33,7 @@ async function emitirCodigo(req, res) {
 
     const negocio = req.usuario.id_negocio;
     const [[cuenta]] = await db.execute(`
-        SELECT u.usuario, u.version_sesion, n.slug, n.version_sesion AS version_negocio
+        SELECT u.usuario, u.version_sesion, n.slug, n.sede, n.nombre, n.version_sesion AS version_negocio
         FROM usuarios u JOIN negocios n ON n.id_negocio = u.id_negocio
         WHERE u.id_negocio = ? AND u.id_usuario = ? AND u.id_rol = 2 AND u.activo = 1 AND n.estado = 'Activo'
     `, [negocio, id]);
@@ -50,7 +50,8 @@ async function emitirCodigo(req, res) {
             vence = UTC_TIMESTAMP(3) + INTERVAL 15 MINUTE
     `, [negocio, id, hash, cuenta.version_sesion, cuenta.version_negocio, hash, cuenta.version_sesion, cuenta.version_negocio]);
     res.json({ success: true, codigo: codigo.slice(0, 4) + '-' + codigo.slice(4),
-        slug: cuenta.slug, usuario: cuenta.usuario, minutos: 15 });
+        slug: cuenta.slug, sede: cuenta.sede || 'Principal', nombre: cuenta.nombre,
+        usuario: cuenta.usuario, minutos: 15 });
 }
 
 async function recuperarContrasena(req, res) {
@@ -69,7 +70,7 @@ async function recuperarContrasena(req, res) {
         return res.status(400).json({ success: false, message: MENSAJE_CONTRASENA_NEGOCIO });
     }
 
-    const datos = [slug.trim(), usuario.trim(), huella(limpio)];
+    const datos = [slug.trim(), slug.trim(), usuario.trim(), huella(limpio)];
     const [[vigente]] = await db.execute(
         `SELECT 1 AS vigente FROM ${cuentasConCodigo} WHERE ${codigoVigente} LIMIT 1`, datos);
     if (!vigente) return invalido(res);

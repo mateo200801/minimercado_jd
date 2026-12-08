@@ -49,9 +49,10 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call('/productos', 401, { token: platform });
 
     const owner = 'dueno_' + suffix;
-    async function register(name) {
+    async function register(name, sede = 'Principal', anexarSufijo = true) {
         return (await call('/auth/registro-negocio', 201, {
-            body: { nombreNegocio: name + suffix, nombrePropietario: 'Propietario de prueba', usuario: owner, contrasena: password }
+            body: { nombreNegocio: anexarSufijo ? name + suffix : name, sede,
+                nombrePropietario: 'Propietario de prueba', usuario: owner, contrasena: password }
         })).negocio;
     }
     await call('/auth/registro-negocio', 400, {
@@ -59,6 +60,16 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     });
     const a = await register('Negocio A ');
     const b = await register('Negocio B ');
+    const nombreConGuiones = 'Autoservicio 11-11';
+    const sede = 'Sede Apartadó ' + suffix;
+    const sucursalA = await register(nombreConGuiones, sede, false);
+    const sucursalB = await register(nombreConGuiones, sede, false);
+    assert.equal(sucursalA.nombre, nombreConGuiones);
+    assert.equal(sucursalA.sede, sede);
+    assert.equal(sucursalA.slug, ('autoservicio-11-11-sede-apartado-' + suffix));
+    assert.equal(sucursalB.slug, sucursalA.slug + '-2');
+    const aliasAnterior = 'autoservicio-11-11-sede-apartado-legacy-' + suffix;
+    await db.execute('UPDATE negocios SET slug_anterior = ? WHERE id_negocio = ?', [aliasAnterior, a.id_negocio]);
     const access = (business, usuario = owner) => ({ body: { slug: business.slug, usuario, contrasena: password } });
     await call('/auth/login', 403, access(a));
     await call('/plataforma/negocios/' + a.id_negocio, 409, { token: platform, method: 'DELETE' });
@@ -70,9 +81,15 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await updateBusiness(a, 'Pendiente', 'Activo', 409);
 
     const tokenA = (await call('/auth/login', 200, access(a))).token;
+    const accesoConAlias = (await call('/auth/login', 200, { body: {
+        slug: aliasAnterior, usuario: owner, contrasena: password
+    } }));
+    assert.equal(accesoConAlias.negocio.slug, a.slug);
+    assert.equal(accesoConAlias.negocio.sede, 'Principal');
     const tokenB = (await call('/auth/login', 200, access(b))).token;
     await call('/plataforma/negocios', 401, { token: tokenA });
     assert.equal((await call('/plataforma/negocios?q=' + b.slug + '&estado=Activo', 200, { token: platform })).total, 1);
+    assert.equal((await call('/plataforma/negocios?q=' + encodeURIComponent(sede), 200, { token: platform })).total, 2);
     assert.ok((await call('/plataforma/resumen', 200, { token: platform })).porEstado.Activo >= 2);
 
     const categoryA = (await call('/categorias', 201, { token: tokenA, body: { nombre: 'Alimentos' } })).categoria.id_categoria;
@@ -86,6 +103,8 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await product(tokenA, categoryB, 400);
     const productA = (await product(tokenA, categoryA)).id;
     const productB = (await product(tokenB, categoryB)).id;
+    const productosPagina = await call('/productos?pagina=1', 200, { token: tokenA });
+    assert.deepEqual([productosPagina.paginacion.limite, productosPagina.productos.length], [20, 1]);
     assert.deepEqual((await call('/productos?id_negocio=' + b.id_negocio, 200, { token: tokenA })).productos.map(p => p.id_producto), [productA]);
     assert.equal((await call('/productos/codigo/' + barcode, 200, { token: tokenB })).producto.id_producto, productB);
 
@@ -118,7 +137,8 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call('/productos/' + productA, 200, { token: tokenA, method: 'PUT', body: { ...item, id_categoria: categoryA, costo_unitario: 900, stock_actual: 4, stock_anterior: 4 } });
     assert.equal(await stock(tokenA), 2);
     await call('/ventas', 409, { token: cashierToken, body: { ...sale, monto_efectivo: 1100 } });
-    assert.equal((await call('/ventas', 200, { token: tokenA })).ventas.length, 1);
+    const ventasPagina = await call('/ventas?pagina=1', 200, { token: tokenA });
+    assert.deepEqual([ventasPagina.paginacion.limite, ventasPagina.ventas.length], [20, 1]);
     assert.equal((await call('/ventas', 200, { token: tokenB })).ventas.length, 0);
     assert.equal(Number((await call('/dashboard', 200, { token: cashierToken })).resumen.ventasTotales), 2000);
     assert.equal(Number((await call('/dashboard?id_negocio=' + a.id_negocio, 200, { token: tokenB })).resumen.ventasTotales), 0);
@@ -225,8 +245,28 @@ test('Dos negocios, permisos, venta concurrente, historial, suspensión y recupe
     await call(cambioAdmin, 200, { token: restored, body: { ...cambio, id_negocio: b.id_negocio } });
     await call('/auth/sesion', 401, { token: restored });
     await call('/auth/login', 401, access(a));
-    await call('/auth/login', 200, { body: { slug: a.slug, usuario: owner, contrasena: claveAdmin } });
+    const ownerSession = await call('/auth/login', 200, { body: { slug: a.slug, usuario: owner, contrasena: claveAdmin } });
     await call('/auth/login', 200, access(b));
+
+    const productosPrueba = Array.from({ length: 20 }, (_, index) => [
+        `PAGE-${suffix}-${index}`, `Producto de página ${index}`, categoryA, 100, 150, 4, 1, 0, a.id_negocio
+    ]);
+    const ventasPrueba = Array.from({ length: 20 }, (_, index) => [
+        `PAGE-${suffix}-${index}`, cashierId, cashierId, 'Efectivo', 100, 0, 100, 100, 100, 0, a.id_negocio
+    ]);
+    await db.query('INSERT INTO productos (codigo_barras,descripcion,id_categoria,costo_unitario,precio_venta,stock_actual,stock_minimo,es_perecedero,id_negocio) VALUES ?', [productosPrueba]);
+    await db.query('INSERT INTO ventas (numero_factura,id_cajero,id_cajero_verificado,metodo_pago,monto_efectivo,monto_transferencia,subtotal,total,monto_recibido,devuelta,id_negocio) VALUES ?', [ventasPrueba]);
+    const catalogoPagina1 = await call('/productos?pagina=1', 200, { token: ownerSession.token });
+    const catalogoPagina2 = await call('/productos?pagina=2', 200, { token: ownerSession.token });
+    assert.deepEqual([catalogoPagina1.paginacion.limite, catalogoPagina1.paginacion.total,
+        catalogoPagina1.productos.length, catalogoPagina2.productos.length], [20, 21, 20, 1]);
+    const historialPagina1 = await call('/ventas?pagina=1', 200, { token: ownerSession.token });
+    const historialPagina2 = await call('/ventas?pagina=2', 200, { token: ownerSession.token });
+    assert.deepEqual([historialPagina1.paginacion.limite, historialPagina1.paginacion.total,
+        historialPagina1.ventas.length, historialPagina2.ventas.length], [20, 22, 20, 2]);
+    assert.equal((await call('/ventas?pagina=999', 200, { token: ownerSession.token })).paginacion.pagina, 2);
+    await db.execute('DELETE FROM ventas WHERE id_negocio = ? AND numero_factura LIKE ?', [a.id_negocio, `PAGE-${suffix}-%`]);
+    await db.execute('DELETE FROM productos WHERE id_negocio = ? AND codigo_barras LIKE ?', [a.id_negocio, `PAGE-${suffix}-%`]);
 
     const eliminar = '/plataforma/negocios/' + a.id_negocio;
     await call(eliminar, 401, { token: tokenB, method: 'DELETE' });

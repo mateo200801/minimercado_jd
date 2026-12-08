@@ -5,12 +5,20 @@ import { prepararSesionNegocio } from '../utils/sesionAcceso';
 
 const CLAVE_NEGOCIO_RECORDADO = 'jd_acceso_negocio_recordado';
 
+function esIdentificadorLegible(slug) {
+    return typeof slug === 'string'
+        && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+        && !/-[a-f0-9]{16}$/i.test(slug)
+        && !/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(slug);
+}
+
 function leerNegociosPorUsuario() {
     try {
         const datos = JSON.parse(localStorage.getItem(CLAVE_NEGOCIO_RECORDADO));
-        if (Array.isArray(datos)) return new Map(datos);
+        if (Array.isArray(datos)) return new Map(datos.filter(par =>
+            Array.isArray(par) && typeof par[0] === 'string' && esIdentificadorLegible(par[1])));
         if (typeof datos?.slug === 'string' && typeof datos.usuario === 'string') {
-            return new Map([[datos.usuario, datos.slug]]);
+            return esIdentificadorLegible(datos.slug) ? new Map([[datos.usuario, datos.slug]]) : new Map();
         }
     } catch { /* El navegador puede bloquear el almacenamiento. */ }
     return new Map();
@@ -31,10 +39,9 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
     const [cargando, setCargando] = useState(false);
     const identificadorAutocompletado = useRef('');
 
-    const completarIdentificador = (form, reemplazoDelNavegador) => {
+    const completarIdentificador = form => {
         const identificador = form.elements.namedItem('jd-business-code');
         const usuario = form.elements.namedItem('username');
-        const contrasena = form.elements.namedItem('password');
         if (identificador.value && identificador.value !== identificadorAutocompletado.current) return;
 
         const slug = leerNegociosPorUsuario().get(usuario.value.trim().toLowerCase());
@@ -42,8 +49,7 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
             identificador.value = '';
             identificadorAutocompletado.current = '';
         }
-        if (typeof slug === 'string' && slug && contrasena.value &&
-            (reemplazoDelNavegador || usuario.matches(':autofill') || contrasena.matches(':autofill'))) {
+        if (typeof slug === 'string' && slug) {
             identificador.value = slug;
             identificadorAutocompletado.current = slug;
         }
@@ -51,19 +57,18 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
 
     const alEditarAcceso = event => {
         if (event.target.name === 'jd-business-code') identificadorAutocompletado.current = '';
-        if (event.target.name !== 'username' && event.target.name !== 'password') return;
-        const { inputType } = event.nativeEvent;
-        completarIdentificador(event.currentTarget, !inputType || inputType === 'insertReplacementText');
+        if (event.target.name !== 'username' && event.target.name !== 'jd-login-key') return;
+        completarIdentificador(event.currentTarget);
     };
 
     const handleSubmit = async event => {
         event.preventDefault();
         if (cargando) return;
-        completarIdentificador(event.currentTarget, false);
+        completarIdentificador(event.currentTarget);
         const datos = new FormData(event.currentTarget);
         const slug = String(datos.get('jd-business-code') || '').trim();
         const usuario = String(datos.get('username') || '').trim();
-        const contrasena = String(datos.get('password') || '');
+        const contrasena = String(event.currentTarget.elements.namedItem('jd-login-key')?.value || '');
         if (!slug || !usuario || !contrasena) {
             setError('Escribe el identificador del negocio, el usuario y la contraseña.');
             return;
@@ -110,10 +115,10 @@ export default function Login({ onLogin, onIrRegistro, onRecuperar }) {
             </div>
             <div className="jd-access-field">
                 <label htmlFor="usuario">Nombre de usuario</label>
-                <input id="usuario" name="username" readOnly
+                <input id="usuario" name="username"
                     placeholder="Escribe tu usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={50} required />
             </div>
-            <CampoContrasena id="password" />
+            <CampoContrasena id="password" acceso />
             <button type="button" className="jd-access-link" disabled={cargando} onClick={onRecuperar}>Olvidé mi contraseña</button>
         </Acceso>
     );

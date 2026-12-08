@@ -197,6 +197,7 @@ export default function HistorialVentas() {
   const [{ inicio, fin }, setRango] = useState({ inicio: '', fin: '' });
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
+  const [filtroFechaActivo, setFiltroFechaActivo] = useState('todas');
   const [metodoFiltro, setMetodoFiltro] = useState('Todos');
   const [cargando, setCargando] = useState(false);
   const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false);
@@ -400,10 +401,11 @@ export default function HistorialVentas() {
   const esAnulada = esVentaAnulada(ventaSeleccionada?.estado);
   const rangoInvalido = Boolean(fechaInicio && fechaFin && fechaInicio > fechaFin);
   const hoy = obtenerFechaHoy();
-  const aplicarRango = (desde, hasta) => {
+  const aplicarRango = (desde, hasta, preset = 'rango') => {
     setFechaInicio(desde);
     setFechaFin(hasta);
     setRango({ inicio: desde, fin: hasta });
+    setFiltroFechaActivo(desde || hasta ? preset : 'todas');
     setPagina(1);
   };
   const formatoFecha = fecha => formatearFechaColombia(`${fecha} 00:00:00`);
@@ -429,15 +431,15 @@ export default function HistorialVentas() {
           if (!rangoInvalido) aplicarRango(fechaInicio, fechaFin);
         }}>
           <div className="historial-rango">
-            <label style={estilos.etiqueta}>
+          <label htmlFor="historial-fecha-inicio" style={estilos.etiqueta}>
               Desde
-              <input type="date" value={fechaInicio} onChange={event => setFechaInicio(event.target.value)}
+              <input id="historial-fecha-inicio" type="date" value={fechaInicio} onChange={event => setFechaInicio(event.target.value)}
                 aria-invalid={rangoInvalido} aria-describedby={rangoInvalido ? 'historial-rango-error' : undefined}
                 style={estilos.campo} />
             </label>
-            <label style={estilos.etiqueta}>
+          <label htmlFor="historial-fecha-fin" style={estilos.etiqueta}>
               Hasta
-              <input type="date" value={fechaFin} onChange={event => setFechaFin(event.target.value)}
+              <input id="historial-fecha-fin" type="date" value={fechaFin} onChange={event => setFechaFin(event.target.value)}
                 aria-invalid={rangoInvalido} aria-describedby={rangoInvalido ? 'historial-rango-error' : undefined}
                 style={estilos.campo} />
             </label>
@@ -447,27 +449,32 @@ export default function HistorialVentas() {
           </p>}
           <div className="historial-rango-acciones">
             <button type="submit" disabled={rangoInvalido}
-              style={{ ...estilos.boton, background: '#1e3a5f', color: '#fff' }}>
+              aria-pressed={filtroFechaActivo === 'rango'}
+              style={{ ...estilos.boton,
+                background: filtroFechaActivo === 'rango' ? '#1e3a5f' : '#e2e8f0',
+                color: filtroFechaActivo === 'rango' ? '#fff' : '#334155' }}>
               Aplicar fechas
             </button>
             <button
               type="button"
-              onClick={() => aplicarRango(hoy, hoy)}
+              onClick={() => aplicarRango(hoy, hoy, 'hoy')}
+              aria-pressed={filtroFechaActivo === 'hoy'}
               style={{
                 ...estilos.boton,
-                background: '#e2e8f0',
-                color: '#334155'
+                background: filtroFechaActivo === 'hoy' ? '#1e3a5f' : '#e2e8f0',
+                color: filtroFechaActivo === 'hoy' ? '#fff' : '#334155'
               }}
             >
               Hoy
             </button>
             <button
               type="button"
-              onClick={() => aplicarRango('', '')}
+              onClick={() => aplicarRango('', '', 'todas')}
+              aria-pressed={filtroFechaActivo === 'todas'}
               style={{
                 ...estilos.boton,
-                background: '#e2e8f0',
-                color: '#334155'
+                background: filtroFechaActivo === 'todas' ? '#1e3a5f' : '#e2e8f0',
+                color: filtroFechaActivo === 'todas' ? '#fff' : '#334155'
               }}
             >
               Todas las fechas
@@ -585,6 +592,7 @@ export default function HistorialVentas() {
             </tbody>
           </table>
         </div>
+        <Paginacion datos={paginacion} etiqueta="ventas" cargando={cargando} onPagina={setPagina} />
 
         <div style={{
           marginTop: '15px',
@@ -600,7 +608,13 @@ export default function HistorialVentas() {
       </section>
 
       {/* PANEL DERECHO: DETALLE DEL TICKET */}
-      <section className="historial-detalle" style={estilos.panelDerecho}>
+      <section className="historial-detalle" style={{
+        ...estilos.panelDerecho,
+        position: 'sticky',
+        top: '16px',
+        alignSelf: 'flex-start',
+        maxHeight: 'calc(100dvh - 32px)'
+      }}>
         {ventaSeleccionada ? (
           <div style={estilos.tarjeta}>
 
@@ -813,14 +827,14 @@ export default function HistorialVentas() {
           <div style={{
             background: '#fff',
             borderRadius: '14px',
-            padding: '50px 20px',
+            padding: '24px 20px',
             textAlign: 'center',
             color: '#94a3b8',
             boxShadow: '0 3px 12px rgba(15, 23, 42, 0.04)'
           }}>
-            <div style={{ fontSize: '35px', marginBottom: '12px' }}>▤</div>
+            <div style={{ fontSize: '28px', marginBottom: '8px' }}>▤</div>
             <strong style={{ color: '#475569' }}>No hay un ticket seleccionado</strong>
-            <p style={{ fontSize: '13px' }}>
+            <p style={{ fontSize: '13px', margin: '6px 0 0' }}>
               Selecciona una venta de la lista para consultar su detalle.
             </p>
           </div>

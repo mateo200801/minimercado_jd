@@ -1,5 +1,6 @@
 
 import API_URL, { apiFetch } from '../config/api';
+import { nombreNegocioVisible } from '../utils/nombreNegocio';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Notificaciones from '../components/Notificaciones';
 import './PuntoDeVenta.css';
@@ -27,7 +28,7 @@ export default function PuntoDeVenta() {
         }
     })();
 
-    const nombreNegocio = sesionGuardada.negocio?.nombre || 'Recibo de venta';
+    const nombreNegocio = nombreNegocioVisible(sesionGuardada.negocio);
     const usuarioActivo = sesionGuardada.usuario || sesionGuardada;
     const idCajero = usuarioActivo.id_usuario || usuarioActivo.id || 1;
     const nombreCajero = usuarioActivo.nombre || 'Administrador';

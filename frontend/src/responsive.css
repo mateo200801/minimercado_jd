@@ -42,6 +42,7 @@
     .app-principal .menu-lateral button { min-height: 44px; }
     .historial-venta { display: block !important; }
     .historial-lista, .historial-detalle { width: 100% !important; min-width: 0 !important; }
+    .historial-detalle { position: static !important; max-height: none !important; overflow: visible !important; }
     .punto-venta { min-height: calc(100dvh - 60px); height: auto !important; }
     .pv-tabla { min-height: 110px; }
     .pv-tabla table, .corte-tabla table { min-width: 525px; }

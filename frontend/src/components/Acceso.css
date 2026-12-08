@@ -16,7 +16,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    justify-content: center;
     gap: 4rem;
     padding: clamp(2rem, 5vw, 5.25rem);
     color: #f5faff;
@@ -35,6 +35,7 @@
     background: #a8ece7;
     font-weight: 800;
 }
+.jd-access-intro .jd-access-brand { position: absolute; top: clamp(2rem, 5vw, 5.25rem); left: clamp(2rem, 5vw, 5.25rem); }
 .jd-access-intro-copy { max-width: 29rem; text-wrap: pretty; }
 .jd-access-intro-copy p { margin-bottom: .85rem; font-size: clamp(2.2rem, 4.2vw, 4.35rem); font-weight: 750; line-height: 1.02; letter-spacing: -.05em; }
 .jd-access-intro-copy > span { font-size: clamp(.95rem, 1.5vw, 1.12rem); line-height: 1.6; color: #d1e3f3; }
@@ -91,6 +92,7 @@
 @media (max-width: 760px) {
     .jd-access { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .jd-access-intro { padding: 1.05rem max(1.1rem, env(safe-area-inset-left)); }
+    .jd-access-intro .jd-access-brand { top: 1.05rem; left: max(1.1rem, env(safe-area-inset-left)); }
     .jd-access-visual, .jd-access-intro-copy { display: none; }
     .jd-access-main { padding: 1rem; align-items: start; }
     .jd-access-card { border-radius: 1.1rem; }

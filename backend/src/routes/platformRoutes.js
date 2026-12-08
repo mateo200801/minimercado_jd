@@ -58,12 +58,12 @@ router.get('/negocios', async (req, res) => {
         params.push(estado);
     }
     if (term) {
-        clauses.push('(LOCATE(?, n.nombre) > 0 OR LOCATE(?, n.slug) > 0 OR CAST(n.id_negocio AS CHAR) = ?)');
-        params.push(term, term, term);
+        clauses.push('(LOCATE(?, n.nombre) > 0 OR LOCATE(?, n.sede) > 0 OR LOCATE(?, n.slug) > 0 OR CAST(n.id_negocio AS CHAR) = ?)');
+        params.push(term, term, term, term);
     }
     const where = 'WHERE ' + clauses.join(' AND ');
     const [negocios] = await db.execute(`
-        SELECT n.id_negocio, n.nombre, n.slug, n.estado, n.fecha_registro,
+        SELECT n.id_negocio, n.nombre, n.slug, n.sede, n.estado, n.fecha_registro,
             (SELECT u.nombre FROM usuarios u WHERE u.id_negocio = n.id_negocio AND u.id_rol = 1
                 ORDER BY u.id_usuario LIMIT 1) AS propietario,
             (SELECT COUNT(*) FROM usuarios u WHERE u.id_negocio = n.id_negocio) AS usuarios

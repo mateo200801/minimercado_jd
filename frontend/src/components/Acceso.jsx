@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { limpiarAlmacenamientoDeAcceso } from '../utils/sesionAcceso';
 import './Acceso.css';
 
-export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nuevo = false }) {
+export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nuevo = false, acceso = false }) {
     const [visible, setVisible] = useState(false);
     const nombreControl = label === 'Confirmar contraseña' ? 'confirmación de contraseña' : 'contraseña';
 
@@ -10,9 +10,9 @@ export function CampoContrasena({ id, value, onChange, label = 'Contraseña', nu
         <div className="jd-access-field">
             <label htmlFor={id}>{label}</label>
             <div className="jd-access-password">
-                <input id={id} name={nuevo ? id : 'password'} type={visible ? 'text' : 'password'} value={value}
+                <input id={id} name={nuevo ? id : acceso ? 'jd-login-key' : 'password'} type={visible ? 'text' : 'password'} value={value}
                     readOnly={!nuevo} placeholder={nuevo ? undefined : 'Escribe tu contraseña'}
-                    onChange={onChange} autoComplete={nuevo ? 'new-password' : 'current-password'} autoCapitalize="none"
+                    onChange={onChange} autoComplete={nuevo || acceso ? 'new-password' : 'current-password'} autoCapitalize="none"
                     spellCheck={false} minLength={nuevo ? 6 : undefined} maxLength={nuevo ? 72 : undefined} required />
                 <button type="button" aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${nombreControl}`} onClick={() => setVisible(current => !current)}>
                     {visible ? 'Ocultar' : 'Mostrar'}
@@ -36,7 +36,7 @@ export default function Acceso({ plataforma = false, registro = false, recuperac
         const limpiar = () => {
             for (const input of formRef.current?.querySelectorAll('input') || []) {
                 input.value = '';
-                input.readOnly = input !== document.activeElement;
+                input.readOnly = input !== document.activeElement && input.autocomplete !== 'username';
             }
             limpiarAlmacenamientoDeAcceso();
         };

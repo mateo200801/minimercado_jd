@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Acceso, { CampoContrasena } from '../components/Acceso';
 import Notificaciones from '../components/Notificaciones';
 import API_URL from '../config/api';
+import { nombreNegocioVisible } from '../utils/nombreNegocio';
 import './Plataforma.css';
 
 const states = ['Pendiente', 'Activo', 'Suspendido'];
@@ -42,12 +43,12 @@ function Negocio({ business, onSelect }) {
     return (
         <article className="plataforma-negocio">
             <div className="plataforma-negocio-titulo">
-                <h3>{business.nombre}</h3>
+                <h3>{nombreNegocioVisible(business)}</h3>
                 <Estado value={business.estado} />
             </div>
             <dl>
+                <div><dt>Sede</dt><dd>{business.sede || 'Principal'}</dd></div>
                 <div><dt>Identificador</dt><dd>{business.slug}</dd></div>
-                <div><dt>ID</dt><dd>{business.id_negocio}</dd></div>
                 <div><dt>Propietario</dt><dd>{business.propietario || 'Sin propietario registrado'}</dd></div>
                 <div><dt>Usuarios</dt><dd>{numberFormat.format(business.usuarios)}</dd></div>
                 <div><dt>Registro</dt><dd>{date && Number.isFinite(date.valueOf()) ? dateFormat.format(date) : 'Sin fecha disponible'}</dd></div>
@@ -139,7 +140,7 @@ export default function Plataforma() {
         if (busy) return;
         const datos = new FormData(event.currentTarget);
         const usuario = String(datos.get('username') || '').trim();
-        const contrasena = String(datos.get('password') || '');
+        const contrasena = String(event.currentTarget.elements.namedItem('jd-login-key')?.value || '');
         if (!usuario || !contrasena) {
             setLoginError('Escribe tu usuario y contraseña.');
             return;
@@ -187,9 +188,9 @@ export default function Plataforma() {
                 <div className="jd-access-field">
                     <label htmlFor="plataforma-usuario">Usuario</label>
                     <input id="plataforma-usuario" name="username" placeholder="Escribe tu usuario" autoComplete="username"
-                        autoCapitalize="none" spellCheck={false} maxLength={50} required readOnly />
+                        autoCapitalize="none" spellCheck={false} maxLength={50} required />
                 </div>
-                <CampoContrasena id="plataforma-password" />
+                <CampoContrasena id="plataforma-password" acceso />
             </Acceso>
         );
     }
@@ -228,7 +229,7 @@ export default function Plataforma() {
                         setQuery(search.trim());
                         setRefresh(value => value + 1);
                     }}>
-                        <label htmlFor="buscar-negocio">Nombre o identificador
+                        <label htmlFor="buscar-negocio">Nombre, sede o identificador
                             <input id="buscar-negocio" type="search" value={search} maxLength={150}
                                 onChange={event => setSearch(event.target.value)} />
                         </label>
@@ -259,8 +260,8 @@ export default function Plataforma() {
                 <form onSubmit={changeStatus}>
                     <h2 id="confirmar-estado">{selected.eliminar ? 'Eliminar' : actions[selected.estado]} negocio</h2>
                     {selected.eliminar
-                        ? <p><strong>{selected.nombre}</strong> desaparecerá del panel. Su historial se conservará y seguirá sin acceso.</p>
-                        : <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{selected.nombre}</strong>.</p>}
+                        ? <p><strong>{nombreNegocioVisible(selected)}</strong> desaparecerá del panel. Su historial se conservará y seguirá sin acceso.</p>
+                        : <p>{selected.estado === 'Activo' ? 'Se cerrará el acceso a' : 'Se habilitará el acceso a'} <strong>{nombreNegocioVisible(selected)}</strong>.</p>}
                     <div className="plataforma-paginacion">
                         <button className="plataforma-boton plataforma-secundario" type="button" autoFocus disabled={busy}
                             onClick={() => setSelected(null)}>Cancelar</button>

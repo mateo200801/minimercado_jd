@@ -1,4 +1,4 @@
-const TAMANO_PAGINA = 50;
+const TAMANO_PAGINA = 20;
 
 function paginaValida(valor = '1') {
     const pagina = typeof valor === 'string' && /^[1-9]\d{0,6}$/.test(valor) ? Number(valor) : 0;

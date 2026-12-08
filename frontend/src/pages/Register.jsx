@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import Acceso, { CampoContrasena } from '../components/Acceso';
 import API_URL from '../config/api';
+import { nombreNegocioVisible } from '../utils/nombreNegocio';
 
 const campos = [
     { name: 'nombreNegocio', label: 'Nombre del negocio', minLength: 2, maxLength: 150, autoComplete: 'organization' },
+    { name: 'sede', label: 'Sede, barrio o alias', minLength: 2, maxLength: 100, autoComplete: 'address-level2' },
     { name: 'nombrePropietario', label: 'Nombre del propietario', minLength: 2, maxLength: 100, autoComplete: 'name' },
     { name: 'usuario', label: 'Usuario de acceso', minLength: 3, maxLength: 50, autoComplete: 'username' }
 ];
@@ -58,9 +60,10 @@ export default function Register({ onVolverLogin }) {
     const success = registration && (
         <section className="jd-access-confirmacion" role="status">
             <h2>Solicitud recibida</h2>
-            <p>Guarda el identificador y el usuario. Podrás acceder cuando activen tu negocio.</p>
+            <p>Podrás acceder con este identificador y el usuario cuando activen tu negocio.</p>
             <dl>
-                <dt>Negocio</dt><dd>{registration.negocio.nombre}</dd>
+                <dt>Negocio</dt><dd>{nombreNegocioVisible(registration.negocio)}</dd>
+                <dt>Sede</dt><dd>{registration.negocio.sede || 'Principal'}</dd>
                 <dt>Identificador</dt><dd>{registration.negocio.slug}</dd>
                 <dt>Usuario</dt><dd>{registration.usuario.usuario}</dd>
                 <dt>Estado</dt><dd>{registration.negocio.estado}</dd>

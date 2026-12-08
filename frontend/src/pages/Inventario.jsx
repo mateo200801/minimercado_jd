@@ -809,6 +809,7 @@ export default function Inventario() {
                     </tbody>
                 </table>
             </div>
+            <Paginacion datos={paginacion} etiqueta="productos" cargando={cargando} onPagina={setPagina} />
         </div>
     );
 }
